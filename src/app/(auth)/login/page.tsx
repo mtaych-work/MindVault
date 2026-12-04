@@ -63,7 +63,7 @@ export default function LoginPage() {
                   type="email"
                   required
                   className={cn(
-                    "w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all",
+                    "w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all",
                     error && "border-red-500 focus:ring-red-500"
                   )}
                   value={email}
@@ -83,7 +83,7 @@ export default function LoginPage() {
                   type="password"
                   required
                   className={cn(
-                    "w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all",
+                    "w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all",
                     error && "border-red-500 focus:ring-red-500"
                   )}
                   value={password}
