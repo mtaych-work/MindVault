@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Sparkles, BookOpen, Play, Users, ShieldCheck } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function HomePage() {
   const features = [
@@ -44,6 +45,7 @@ export default function HomePage() {
                 Log in
               </Link>
             </div>
+            <ThemeToggle />
           </div>
         </div>
       </nav>

@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/ThemeToggle";
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 
@@ -36,6 +37,7 @@ export default async function DashboardPage() {
               <span className="font-bold text-xl text-gray-900">MindVault</span>
             </div>
             <div className="flex items-center gap-4">
+              <ThemeToggle />
               <span className="text-sm text-gray-600">
                 Welcome, {user?.name || "Learner"}
               </span>

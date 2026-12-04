@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle, Sparkles, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ThemeToggle from "@/components/ThemeToggle";
 
 interface Lesson {
   id: string;
@@ -113,6 +114,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
               <span className="font-bold text-xl text-slate-800 tracking-tight">MindVault</span>
             </div>
             <div className="flex items-center gap-4">
+              <ThemeToggle />
               <button
                 onClick={() => router.push("/dashboard")}
                 className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition"

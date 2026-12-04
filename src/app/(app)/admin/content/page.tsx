@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Edit3, BookOpen, LayoutGrid } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type Category = { id: string; name: string; slug: string };
 type Lesson = { id: string; title: string; categoryId: string; readTime?: number };
@@ -108,6 +109,7 @@ export default function ContentPage() {
               <span className="font-bold text-xl text-gray-900">MindVault Admin</span>
             </div>
             <div className="flex items-center gap-4">
+              <ThemeToggle />
               <button
                 onClick={() => router.push("/admin")}
                 className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-indigo-600"
