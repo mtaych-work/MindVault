@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      String   @default("USER") // USER | ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  progress    Progress[]
+  quizAttempts QuizAttempt[]
+}
+
+model LLMConfig {
+  id             String   @id @default(cuid())
+  provider       String   // CLOUD | LOCAL
+  endpoint       String?
+  model          String
+  apiKeyEncrypted String  @default("")
+  apiKeyIv       String   @default("")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @default("")
+  description String?
+  color       String   @default("#3B82F6") // vibrant theme color
+  icon        String   @default("BookOpen") // lucide-react icon name
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  lessons Lesson[]
+}
+
+model Lesson {
+  id              String      @id @default(cuid())
+  title           String
+  slug            String      @default("")
+  description     String?
+  content         String      @default("") // main lesson text content
+  summary         String?
+  categoryId      String
+  difficulty      String      @default("beginner") // beginner | intermediate | advanced
+  estimatedMinutes Int        @default(5)
+  order           Int         @default(0)
+  isPublished     Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  contents LessonContent[]
+  progress Progress[]
+  quizAttempts QuizAttempt[]
+}
+
+model LessonContent {
+  id        String   @id @default(cuid())
+  lessonId  String
+  type      String   @default("TEXT") // TEXT | ILLUSTRATION | QUIZ | DIAGRAM
+  content   String   // JSON or text content
+  order     Int      @default(0)
+
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+model Progress {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  completed Boolean  @default(false)
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model QuizAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  lessonId      String
+  score         Int
+  totalQuestions Int
+  completedAt   DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
