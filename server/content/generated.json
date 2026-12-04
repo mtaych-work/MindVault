@@ -1,0 +1,214 @@
+[
+  {
+    "name": "Book: Risk and Reward",
+    "description": "Generated from: Risk and Reward by Ben Carlson",
+    "cards": [
+      {
+        "title": "The Risk-Reward Trade-off",
+        "body": "Investments with higher potential returns typically involve greater uncertainty or the possibility of loss over time.",
+        "tags": [
+          "risk",
+          "reward",
+          "tradeoff",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Volatility Is Not Risk",
+        "body": "Short-term price fluctuations are a normal part of markets and do not necessarily indicate permanent loss of capital.",
+        "tags": [
+          "volatility",
+          "risk",
+          "mindset",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Diversification Lowers Unnecessary Risk",
+        "body": "Spreading investments across different assets reduces the impact of any single poor performer on the overall portfolio.",
+        "tags": [
+          "diversification",
+          "risk",
+          "portfolio",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Time Horizon Shapes Risk Taking",
+        "body": "Investors with longer time horizons can tolerate more short-term volatility in pursuit of greater long-term growth.",
+        "tags": [
+          "time horizon",
+          "risk",
+          "compounding",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Expected Returns Compensate Risk",
+        "body": "Rational markets price assets so that taking on more risk generally offers higher expected returns over time.",
+        "tags": [
+          "expected return",
+          "risk",
+          "compensation",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Behavioral Risks Often Dominate",
+        "body": "Emotional reactions like panic selling or chasing trends tend to cause more portfolio damage than typical market movements.",
+        "tags": [
+          "behavior",
+          "risk",
+          "psychology",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Risk Tolerance Guides Portfolio Design",
+        "body": "A portfolio that exceeds your comfort level is more likely to prompt poor decisions during market stress.",
+        "tags": [
+          "risk tolerance",
+          "portfolio",
+          "behavior",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Risk-Free Assets Offer Modest Returns",
+        "body": "Assets with very low risk, such as short-term government bonds, typically deliver lower long-term returns than growth-oriented investments.",
+        "tags": [
+          "risk-free",
+          "return",
+          "bonds",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Tail Risks Demand Preparedness",
+        "body": "Extreme market events are rare but can have outsized impact; diversification and cash reserves help reduce potential damage.",
+        "tags": [
+          "tail risk",
+          "preparedness",
+          "diversification",
+          "bencarlson"
+        ]
+      },
+      {
+        "title": "Reward Requires Patience",
+        "body": "Compounding and long-term business growth reward investors who stay invested without frequent adjustments or timing attempts.",
+        "tags": [
+          "patience",
+          "compounding",
+          "long-term",
+          "bencarlson"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "The Lunch Break Investor by Thomas Chua",
+    "description": "Generated from: The Lunch Break Investor by Thomas Chua",
+    "cards": [
+      {
+        "title": "Start with Small, Consistent Steps",
+        "body": "Even 15 minutes a day can build a habit that grows wealth over time through compounding.",
+        "tags": [
+          "investing",
+          "habit",
+          "compound interest",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Low-Cost Index Funds",
+        "body": "Buying broad market index funds minimizes fees and gives exposure to overall market growth without picking winners.",
+        "tags": [
+          "index funds",
+          "fees",
+          "diversification",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Automate Your Contributions",
+        "body": "Setting up automatic transfers removes the need to decide each week, keeping you on track during busy periods.",
+        "tags": [
+          "automation",
+          "consistency",
+          "behavioral finance",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Understand Your Risk Profile",
+        "body": "Matching investments to your risk comfort prevents panic selling and keeps your strategy aligned with goals.",
+        "tags": [
+          "risk tolerance",
+          "psychology",
+          "portfolio",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Avoid Market Timing",
+        "body": "Trying to predict market highs and lows often backfires, while staying invested through cycles usually outperforms speculative moves.",
+        "tags": [
+          "market timing",
+          "volatility",
+          "long term",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Rebalance Periodically",
+        "body": "Adjusting your portfolio once a year keeps your asset allocation aligned with your plan as some investments grow faster.",
+        "tags": [
+          "rebalancing",
+          "asset allocation",
+          "discipline",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Tax-Efficient Accounts",
+        "body": "Using tax-advantaged accounts shields gains from immediate taxes, letting compounding work faster over time.",
+        "tags": [
+          "tax efficiency",
+          "retirement",
+          "compounding",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Emergency Fund First",
+        "body": "Holding 3 to 6 months of expenses in cash prevents you from forced sales of investments during unexpected setbacks.",
+        "tags": [
+          "emergency fund",
+          "cash flow",
+          "financial security",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Keep It Simple",
+        "body": "A few well-chosen assets often outperform complex portfolios, especially when time and attention are limited.",
+        "tags": [
+          "simplicity",
+          "minimalism",
+          "portfolio",
+          "thomas-chua"
+        ]
+      },
+      {
+        "title": "Lunch Break Review",
+        "body": "Spending a few minutes each week reviewing statements and adjusting contributions keeps you informed without overwhelming your schedule.",
+        "tags": [
+          "review",
+          "financial literacy",
+          "time management",
+          "thomas-chua"
+        ]
+      }
+    ]
+  }
+]

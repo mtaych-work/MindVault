@@ -1,0 +1,204 @@
+[
+  {
+    "name": "Book: Atomic Habits",
+    "description": "Key ideas from Atomic Habits by James Clear (2018).",
+    "cards": [
+      {
+        "title": "1% better every day",
+        "visual": { "kind": "svg", "alt": "Bars growing from x1 on day 1 to x37.8 after a year of 1% daily gains (bars not to scale)", "content": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200'><rect width='320' height='200' rx='16' fill='#fff7ed'/><text x='160' y='26' text-anchor='middle' font-size='16' font-weight='700' fill='#7c3aed'>Small gains compound</text><rect x='40' y='145' width='44' height='15' rx='6' fill='#a78bfa'/><rect x='110' y='125' width='44' height='35' rx='6' fill='#f472b6'/><rect x='180' y='95' width='44' height='65' rx='6' fill='#fb923c'/><rect x='250' y='50' width='44' height='110' rx='6' fill='#34d399'/><text x='62' y='139' text-anchor='middle' font-size='13' font-weight='700' fill='#22163a'>x1</text><text x='132' y='119' text-anchor='middle' font-size='13' font-weight='700' fill='#22163a'>x1.35</text><text x='202' y='89' text-anchor='middle' font-size='13' font-weight='700' fill='#22163a'>x2.7</text><text x='272' y='44' text-anchor='middle' font-size='13' font-weight='700' fill='#22163a'>x37.8</text><text x='62' y='180' text-anchor='middle' font-size='12' fill='#6b5f85'>Day 1</text><text x='132' y='180' text-anchor='middle' font-size='12' fill='#6b5f85'>Day 30</text><text x='202' y='180' text-anchor='middle' font-size='12' fill='#6b5f85'>Day 100</text><text x='272' y='180' text-anchor='middle' font-size='12' fill='#6b5f85'>Day 365</text><text x='160' y='196' text-anchor='middle' font-size='10' fill='#6b5f85'>Bars not to scale</text></svg>" },
+        "body": "Small improvements compound. A 1% gain each day adds up to roughly 37 times over a year, though real progress is rarely this smooth.",
+        "tags": ["habits", "book", "James Clear"]
+      },
+      {
+        "title": "Identity-based habits",
+        "body": "Frame habits around who you want to become, such as 'I am a runner', rather than only what you want to achieve.",
+        "tags": ["habits", "identity", "book"]
+      },
+      {
+        "title": "Four laws of behaviour change",
+        "visual": { "kind": "mermaid", "alt": "Make it obvious, attractive, easy and satisfying", "content": "flowchart TD\n  A[Make it obvious] --> B[Make it attractive]\n  B --> C[Make it easy]\n  C --> D[Make it satisfying]" },
+        "body": "Make the cue obvious, attractive, easy, and satisfying for good habits. Reverse each of these to break bad ones.",
+        "tags": ["habits", "book"]
+      },
+      {
+        "title": "Habit stacking",
+        "body": "Attach a new habit to an existing one: 'After I pour my morning coffee, I will write one sentence.'",
+        "tags": ["habits", "book"]
+      },
+      {
+        "title": "Design your environment",
+        "body": "Willpower is limited, so change the environment to make the desired action the easy one.",
+        "tags": ["habits", "book"]
+      },
+      {
+        "title": "Never miss twice",
+        "body": "Missing one day is an accident. Missing two starts a new pattern, so get back on track quickly.",
+        "tags": ["habits", "book"]
+      }
+    ]
+  },
+  {
+    "name": "Book: Thinking, Fast and Slow",
+    "description": "Key ideas from Thinking, Fast and Slow by Daniel Kahneman (2011).",
+    "cards": [
+      {
+        "title": "System 1 and System 2",
+        "visual": { "kind": "mermaid", "alt": "Fast automatic thinking handles routine problems; slow deliberate thinking handles hard ones", "content": "flowchart TD\n  A[Situation] --> B[System 1 fast]\n  B -->|Routine| C[Quick answer]\n  B -->|Hard| D[System 2 slow]\n  D --> E[Considered answer]" },
+        "body": "Fast, intuitive thinking (System 1) handles most decisions. Slow, deliberate reasoning (System 2) is effortful and often lazy.",
+        "tags": ["decision-making", "book", "Daniel Kahneman"]
+      },
+      {
+        "title": "Anchoring",
+        "body": "Initial numbers influence later estimates even when they are arbitrary.",
+        "tags": ["bias", "book"]
+      },
+      {
+        "title": "Loss aversion",
+        "body": "Losses feel roughly twice as painful as equivalent gains feel good, which shapes many risky choices.",
+        "tags": ["bias", "book"]
+      },
+      {
+        "title": "Planning fallacy",
+        "body": "People underestimate how long tasks take. Look at how similar projects actually went before forecasting.",
+        "tags": ["bias", "planning", "book"]
+      },
+      {
+        "title": "What you see is all there is",
+        "body": "The mind builds a story from the information available and rarely asks what is missing.",
+        "tags": ["bias", "book"]
+      },
+      {
+        "title": "Availability heuristic",
+        "body": "Events that come easily to mind, such as vivid news stories, seem more likely than they really are.",
+        "tags": ["bias", "book"]
+      }
+    ]
+  },
+  {
+    "name": "Book: Deep Work",
+    "description": "Key ideas from Deep Work by Cal Newport (2016).",
+    "cards": [
+      {
+        "title": "The deep work hypothesis",
+        "body": "The ability to focus without distraction on demanding tasks is increasingly valuable and increasingly rare.",
+        "tags": ["focus", "book", "Cal Newport"]
+      },
+      {
+        "title": "Attention residue",
+        "body": "Switching tasks leaves part of your attention stuck on the previous one. Finish or clearly close a task before starting the next.",
+        "tags": ["focus", "book"]
+      },
+      {
+        "title": "Schedule shutdown",
+        "body": "Plan the next day before you finish work so your mind can switch off.",
+        "tags": ["focus", "book"]
+      },
+      {
+        "title": "Embrace boredom",
+        "body": "Train focus by resisting the urge to reach for your phone during idle moments.",
+        "tags": ["focus", "digital", "book"]
+      },
+      {
+        "title": "Ritualise your focus",
+        "body": "A fixed routine for place, duration, and rules makes deep work easier to start and sustain.",
+        "tags": ["focus", "book"]
+      },
+      {
+        "title": "Quit tools selectively",
+        "body": "Keep only the tools that clearly support your important goals, and drop the rest.",
+        "tags": ["digital", "book"]
+      }
+    ]
+  },
+  {
+    "name": "Book: The Lean Startup",
+    "description": "Key ideas from The Lean Startup by Eric Ries (2011).",
+    "cards": [
+      {
+        "title": "Build, measure, learn",
+        "visual": { "kind": "mermaid", "alt": "Build, measure and learn in a loop", "content": "flowchart LR\n  A[Build] --> B[Measure]\n  B --> C[Learn]\n  C --> A" },
+        "body": "Ship a minimal version, measure how customers actually behave, then learn what to change.",
+        "tags": ["startups", "book", "Eric Ries"]
+      },
+      {
+        "title": "Minimum viable product",
+        "body": "The smallest product that tests a key assumption, not the smallest product you could possibly build.",
+        "tags": ["startups", "product", "book"]
+      },
+      {
+        "title": "Validated learning",
+        "body": "Progress is measured by evidence about what customers want, not by the number of features shipped.",
+        "tags": ["startups", "book"]
+      },
+      {
+        "title": "Pivot or persevere",
+        "visual": { "kind": "mermaid", "alt": "Test a hypothesis, then persevere or pivot", "content": "flowchart TD\n  A[Test a hypothesis] --> B{Good data?}\n  B -->|Yes| C[Persevere]\n  B -->|No| D[Pivot]\n  D --> A" },
+        "body": "Use the data to decide whether the core idea needs a change of direction or more time.",
+        "tags": ["startups", "strategy", "book"]
+      },
+      {
+        "title": "Innovation accounting",
+        "body": "Set baseline metrics early and check whether each experiment actually moves them.",
+        "tags": ["startups", "metrics", "book"]
+      }
+    ]
+  },
+  {
+    "name": "Book: Sapiens",
+    "description": "Key ideas from Sapiens by Yuval Noah Harari (2011).",
+    "cards": [
+      {
+        "title": "Three revolutions",
+        "visual": { "kind": "mermaid", "alt": "Cognitive, agricultural and scientific revolutions in order", "content": "flowchart TD\n  A[Cognitive revolution 70000 years ago] --> B[Agricultural revolution 12000 years ago]\n  B --> C[Scientific revolution 500 years ago]" },
+        "body": "Human history is shaped by the cognitive, agricultural, and scientific revolutions.",
+        "tags": ["history", "book", "Yuval Noah Harari"]
+      },
+      {
+        "title": "Shared myths enable cooperation",
+        "body": "Money, nations, and companies work because people agree to believe in them, which allows cooperation at very large scale.",
+        "tags": ["history", "society", "book"]
+      },
+      {
+        "title": "Farming was not an easy upgrade",
+        "body": "The shift to agriculture often made individual lives harder, even as it supported much larger populations.",
+        "tags": ["history", "book"]
+      },
+      {
+        "title": "Science rests on admitted ignorance",
+        "body": "Modern science progresses by openly acknowledging what it does not yet know.",
+        "tags": ["science", "book"]
+      }
+    ]
+  },
+  {
+    "name": "Book: Meditations",
+    "description": "Key ideas from Marcus Aurelius's Meditations, written in the second century AD.",
+    "cards": [
+      {
+        "title": "Separate what is yours",
+        "body": "Judgements and actions depend on you. Reputation and outcomes do not. Put your effort where you have control.",
+        "tags": ["stoicism", "book", "Marcus Aurelius"]
+      },
+      {
+        "title": "Memento mori",
+        "body": "Remembering that life is finite can clarify what matters and what does not.",
+        "tags": ["stoicism", "mortality", "book"]
+      },
+      {
+        "title": "Turn obstacles into material for action",
+        "body": "The impediment to action can advance action. Treat setbacks as chances to practise patience and courage.",
+        "tags": ["stoicism", "resilience", "book"]
+      },
+      {
+        "title": "Expect difficult people",
+        "body": "Start each day expecting some frustrating people. Prepare calmly rather than being surprised by them.",
+        "tags": ["stoicism", "relationships", "book"]
+      },
+      {
+        "title": "The event is neutral, the judgement is not",
+        "body": "Your mind decides how an event affects you. Examining that judgement is often more useful than changing the event.",
+        "tags": ["stoicism", "mindset", "book"]
+      }
+    ]
+  }
+]

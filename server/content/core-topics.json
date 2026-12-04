@@ -1,0 +1,191 @@
+[
+  {
+    "name": "Productivity",
+    "description": "Small habits and ideas for getting more done with less effort.",
+    "cards": [
+      {
+        "title": "Two-minute rule",
+        "body": "If a task takes less than two minutes, do it now. Filing it for later costs more time than doing it.",
+        "tags": ["habits", "focus"]
+      },
+      {
+        "title": "Batch similar work",
+        "body": "Switching tasks carries a mental cost. Answering messages or reviewing expenses in one block keeps attention intact.",
+        "tags": ["focus", "time"]
+      },
+      {
+        "title": "Parkinson's law",
+        "body": "Work expands to fill the time available. A shorter deadline or a timer often produces the same result in less time.",
+        "tags": ["time"]
+      },
+      {
+        "title": "Plan the next action",
+        "body": "A vague goal like 'launch the website' stalls. Writing the very next physical step, such as 'open the hosting dashboard', gets you started.",
+        "tags": ["planning"]
+      },
+      {
+        "title": "Eat the frog",
+        "body": "Tackle your hardest, most important task first thing, before email and small requests take over the day.",
+        "tags": ["priorities", "habits"]
+      },
+      {
+        "title": "Pareto principle",
+        "body": "In many areas a small share of inputs drives most of the results. Identify the vital few tasks and protect time for them.",
+        "tags": ["priorities", "strategy"]
+      },
+      {
+        "title": "Time blocking",
+        "body": "Assign calendar blocks to specific work. Unscheduled time tends to be eaten by reactive requests.",
+        "tags": ["time", "planning"]
+      },
+      {
+        "title": "Single-tasking",
+        "body": "Multitasking splits attention and raises error rates. Close unrelated tabs and finish one thing before starting the next.",
+        "tags": ["focus"]
+      }
+    ]
+  },
+  {
+    "name": "Learning",
+    "description": "How people learn and remember things, based on research findings.",
+    "cards": [
+      {
+        "title": "Spaced repetition",
+        "visual": { "kind": "mermaid", "alt": "Review intervals stretch out as memory strengthens", "content": "flowchart TD\n  A[Learn it] --> B[Review in 1 day]\n  B --> C[Review in 3 days]\n  C --> D[Review in 1 week]\n  D --> E[Review in 3 weeks]" },
+        "body": "Reviewing material at increasing intervals fights the forgetting curve better than cramming the same material in one sitting.",
+        "tags": ["memory", "study"]
+      },
+      {
+        "title": "Retrieval practice",
+        "visual": { "kind": "mermaid", "alt": "Read, close the book, recall, then check", "content": "flowchart TD\n  A[Read the material] --> B[Close the book]\n  B --> C[Recall what you can]\n  C --> D[Check and fill gaps]\n  D --> B" },
+        "body": "Trying to recall something from memory strengthens it more than re-reading the notes. Close the book and test yourself.",
+        "tags": ["memory", "study"]
+      },
+      {
+        "title": "Explain it to a beginner",
+        "body": "If you cannot explain a concept simply, you probably do not understand it yet. Teaching exposes the gaps.",
+        "tags": ["understanding"]
+      },
+      {
+        "title": "Interleaving",
+        "body": "Mixing different problem types in one session feels harder, but it builds the skill of choosing the right method.",
+        "tags": ["study", "practice"]
+      },
+      {
+        "title": "Dual coding",
+        "body": "Pairing words with a diagram or sketch gives the brain two routes to the same idea, which improves recall.",
+        "tags": ["memory", "visual"]
+      },
+      {
+        "title": "Elaboration",
+        "body": "Ask why a fact is true and how it connects to what you already know. Links to existing knowledge make new facts easier to keep.",
+        "tags": ["understanding", "memory"]
+      },
+      {
+        "title": "Desirable difficulties",
+        "body": "Learning that feels slightly harder, such as testing yourself before checking the answer, usually sticks better.",
+        "tags": ["study", "memory"]
+      },
+      {
+        "title": "Chunking",
+        "body": "Grouping information into meaningful units lets working memory hold far more than a list of separate items.",
+        "tags": ["memory", "cognition"]
+      }
+    ]
+  },
+  {
+    "name": "Software Craft",
+    "description": "Practical lessons for writing and maintaining software.",
+    "cards": [
+      {
+        "title": "Make the change easy, then make the easy change",
+        "visual": { "kind": "mermaid", "alt": "Refactor first, then make the simple change", "content": "flowchart LR\n  A[Refactor so the change is easy] --> B[Make the easy change]" },
+        "body": "When a feature does not fit the current code, refactor first so the new behaviour is a small, safe change.",
+        "tags": ["refactoring", "design"]
+      },
+      {
+        "title": "Name things for what they mean",
+        "body": "Good names remove the need for comments. If a name needs a paragraph to explain it, rename the thing.",
+        "tags": ["readability"]
+      },
+      {
+        "title": "Small pull requests",
+        "body": "Reviews of small changes catch more defects. Splitting a large change into focused steps also makes rollbacks safer.",
+        "tags": ["teamwork", "review"]
+      },
+      {
+        "title": "Fail fast at the boundary",
+        "body": "Validate input where it enters the system. Errors caught early point to the real source instead of surfacing deep inside the code.",
+        "tags": ["reliability", "design"]
+      },
+      {
+        "title": "Name tests after behaviour",
+        "body": "A test called 'rejects expired coupons' documents the system better than one named after a method.",
+        "tags": ["testing"]
+      },
+      {
+        "title": "Wait for the third repetition",
+        "body": "Duplicate code is cheap to write but costly to change. Abstract only once the pattern is clear; a wrong abstraction is harder to undo than duplication.",
+        "tags": ["design", "refactoring"]
+      },
+      {
+        "title": "Integrate often",
+        "visual": { "kind": "mermaid", "alt": "A small change moves through build, tests and merge in a loop", "content": "flowchart TD\n  A[Small commit] --> B[Build]\n  B --> C[Tests]\n  C --> D[Merge]" },
+        "body": "Small commits that keep the tests green surface merge conflicts and integration bugs early, when they are cheap to fix.",
+        "tags": ["teamwork", "process"]
+      },
+      {
+        "title": "Measure before optimising",
+        "visual": { "kind": "mermaid", "alt": "Measure, find the bottleneck, change one thing, measure again", "content": "flowchart TD\n  A[Measure] --> B[Find bottleneck]\n  B --> C[Fix one thing]\n  C --> D[Measure again]" },
+        "body": "Profile to find the real bottleneck. Intuition about performance is often wrong, and optimising the wrong code wastes effort.",
+        "tags": ["performance"]
+      }
+    ]
+  },
+  {
+    "name": "Mind & Wellbeing",
+    "description": "Simple ideas for thinking clearly and looking after yourself.",
+    "cards": [
+      {
+        "title": "Name the emotion",
+        "body": "Labelling a feeling precisely, such as 'frustrated' rather than 'bad', tends to reduce its intensity.",
+        "tags": ["emotions"]
+      },
+      {
+        "title": "Sleep before cramming",
+        "body": "Sleep consolidates memory. A full night of rest after studying usually helps recall more than a late-night session.",
+        "tags": ["sleep", "memory"]
+      },
+      {
+        "title": "Walk to think",
+        "body": "Light walking, even for ten minutes, is linked to better creative thinking. Problems often feel clearer afterwards.",
+        "tags": ["creativity", "health"]
+      },
+      {
+        "title": "Focus on what you control",
+        "body": "Put effort into your own choices and responses. Accept what depends on others or on chance, as Epictetus taught.",
+        "tags": ["stoicism", "resilience"]
+      },
+      {
+        "title": "Write worries down in full",
+        "body": "Getting a worry onto paper often shrinks it. Note what is in your control and write one concrete next step.",
+        "tags": ["journaling", "stress"]
+      },
+      {
+        "title": "Protect the start of your day",
+        "body": "Checking the phone first thing sets the tone for the day. Turning off notifications keeps your attention your own.",
+        "tags": ["digital", "habits"]
+      },
+      {
+        "title": "Specific gratitude",
+        "body": "Naming three concrete good things from the day is linked in some studies to better mood. Specific details work better than vague thanks.",
+        "tags": ["gratitude", "mood"]
+      },
+      {
+        "title": "Rest is part of the work",
+        "body": "Attention needs recovery. A short pause after intense focus often improves the next session more than pushing on.",
+        "tags": ["rest", "focus"]
+      }
+    ]
+  }
+]
