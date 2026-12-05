@@ -28,6 +28,10 @@
   --glow: rgb(45 212 191 / 0.16);
 }
 
+/* Keep browser-owned surfaces (overscroll, form controls and mobile chrome)
+   aligned with the active theme as well as the app canvas. */
+html { background: var(--background); }
+
 html { scroll-behavior: smooth; }
 
 body {
@@ -65,7 +69,8 @@ body {
 .dark .bg-white\/60 { background-color: rgb(23 38 37 / 0.6); }
 .dark .bg-white\/80 { background-color: rgb(23 38 37 / 0.82); }
 .dark .bg-white\/90 { background-color: rgb(23 38 37 / 0.92); }
-.dark .bg-gray-50, .dark .bg-slate-50 { background-color: var(--background); }
+.dark .bg-gray-50, .dark .bg-slate-50, .dark .bg-gray-100 { background-color: var(--muted-surface); }
+.dark .bg-purple-50, .dark .bg-pink-50 { background-color: var(--background); }
 .dark .bg-indigo-50 { background-color: rgb(45 212 191 / 0.12); }
 .dark .bg-indigo-100 { background-color: rgb(45 212 191 / 0.18); }
 .dark .bg-purple-100 { background-color: rgb(167 139 250 / 0.18); }
@@ -89,6 +94,7 @@ body {
 .dark .text-gray-700, .dark .text-slate-700 { color: #c9dbd3; }
 .dark .text-gray-600, .dark .text-gray-500, .dark .text-slate-600, .dark .text-slate-500 { color: var(--muted); }
 .dark .text-gray-400, .dark .text-slate-400 { color: #88a299; }
+.dark .text-gray-800, .dark .text-slate-800 { color: #dcebe4; }
 .dark .text-indigo-600, .dark .hover\:text-indigo-600:hover { color: var(--accent); }
 .dark .text-indigo-700, .dark .hover\:text-indigo-700:hover { color: var(--accent-strong); }
 .dark .text-purple-600 { color: #c4b5fd; }

@@ -188,9 +188,9 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const heroTags = deriveTags(categoryName, lesson.title);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-indigo-50 via-purple-50 to-slate-50">
+    <div className="min-h-screen bg-gradient-to-b from-indigo-50 via-purple-50 to-slate-50 dark:from-[#101a1a] dark:via-[#172625] dark:to-[#211e38]">
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur border-b border-slate-200 sticky top-0 z-20">
+      <header className="bg-white/80 backdrop-blur border-b border-slate-200 sticky top-0 z-20 dark:bg-[#172625]/90 dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-2">
@@ -325,7 +325,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             {contentItems.map((item) => (
               <div
                 key={item.id}
-                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8"
+                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 dark:bg-slate-800 dark:border-white/10"
               >
                 {item.type === "text" && (
                   <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed">

@@ -42,7 +42,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 px-4 py-8">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 px-4 py-8 dark:from-[#101a1a] dark:via-[#172625] dark:to-[#211e38]">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" aria-label="MindVault home" className="group inline-flex flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-4">
@@ -52,7 +52,7 @@ export default function RegisterPage() {
           <p className="text-gray-600 mt-2">Create your account to start your access trial</p>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-xl shadow-indigo-100 p-8 border border-indigo-50">
+        <div className="bg-white rounded-3xl shadow-xl shadow-indigo-100 p-8 border border-indigo-50 dark:bg-slate-800 dark:border-white/10 dark:shadow-black/30">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">

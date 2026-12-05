@@ -43,15 +43,15 @@ export default async function AdminPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b border-gray-200">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#101a1a]">
+      <nav className="bg-white border-b border-gray-200 dark:bg-[#172625] dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <span className="text-2xl">🧠</span>
-              <span className="font-bold text-xl text-gray-900">MindVault</span>
+              <span className="font-bold text-xl text-gray-900 dark:text-white">MindVault</span>
             </Link>
-            <Link href="/dashboard" className="text-sm font-medium text-slate-600 hover:text-indigo-600 transition">
+            <Link href="/dashboard" className="text-sm font-medium text-slate-600 hover:text-indigo-600 transition dark:text-slate-300">
               Back to dashboard
             </Link>
           </div>
@@ -59,8 +59,8 @@ export default async function AdminPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="text-3xl font-bold text-gray-900">Admin</h1>
-        <p className="text-gray-600 mt-1 mb-8">Manage the learning library, publishing workflow, and accounts.</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Admin</h1>
+        <p className="text-gray-600 mt-1 mb-8 dark:text-slate-300">Manage the learning library, publishing workflow, and accounts.</p>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {sections.map((s) => (
