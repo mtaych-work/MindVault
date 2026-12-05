@@ -57,6 +57,70 @@ export function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+function escapeXml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&apos;",
+  })[character] ?? character);
+}
+
+function svgLines(value: string, maxLength: number): string[] {
+  const words = value.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (next.length > maxLength && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+    if (lines.length === 1 && line.length > maxLength) line = `${line.slice(0, maxLength - 1)}…`;
+  }
+  if (line && lines.length < 2) lines.push(line.length > maxLength ? `${line.slice(0, maxLength - 1)}…` : line);
+  return lines;
+}
+
+/** A labeled concept map built from a lesson's own text when no reviewed SVG exists. */
+export function lessonConceptMap(title: string, teachingText: string[], colorName: string | null | undefined): string {
+  const color = colorHex(colorName);
+  const sentences = teachingText.flatMap((text) => text.split(/(?<=[.!?])\s+|\n+/)).map((text) => text.trim()).filter(Boolean);
+  const orderedSteps = teachingText.flatMap((text) => text.split(/\n+/)).filter((line) => /^\s*(?:\d+[.)]|step\s+\d+[:.)-]?)/i.test(line));
+  const sequenceParts = sentences.flatMap((sentence) => sentence.split(/(?=\b(?:first(?:ly)?|then|next|finally|after that|once you|before you)\b)/i));
+  const markedSteps = sequenceParts.filter((part) => /^\s*(?:first(?:ly)?|then|next|finally|after that|once you|before you)\b/i.test(part));
+  const steps = (orderedSteps.length >= 2 ? orderedSteps : markedSteps.length >= 2 ? markedSteps : [])
+    .slice(0, 4)
+    .map((step) => step.replace(/^\s*(?:(?:\d+[.)]|step\s+\d+[:.)-]?)\s*|(?:first(?:ly)?|then|next|finally|after that|once you|before you)\s*[:,—-]?\s*)/i, "").replace(/[.!?]+$/, "").trim());
+
+  if (steps.length >= 2) {
+    const height = 78 + steps.length * 66;
+    const stepCards = steps.map((step, index) => {
+      const y = 62 + index * 66;
+      const lines = svgLines(step, 36).map((line, lineIndex) => `<tspan x="184" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
+      const connector = index < steps.length - 1 ? `<path d="M180 ${y + 51}v12m-5-5 5 5 5-5" fill="none" stroke="${color}" stroke-opacity=".65" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : "";
+      return `<g><rect x="34" y="${y}" width="292" height="52" rx="15" fill="#fff" stroke="${color}" stroke-opacity=".24" stroke-width="2"/><circle cx="59" cy="${y + 26}" r="13" fill="${color}"/><text x="59" y="${y + 30}" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#fff">${index + 1}</text><text x="82" y="${y + (lines.includes("dy=\"15\"") ? 22 : 30)}" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${lines}</text></g>${connector}`;
+    }).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${height}" role="img"><defs><linearGradient id="flowbg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="360" height="${height}" rx="22" fill="url(#flowbg)"/><text x="180" y="36" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">HOW IT WORKS</text>${stepCards}</svg>`;
+  }
+
+  const labels = sentences
+    .map((text) => text.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((text) => text.length > 90 ? `${text.slice(0, 87).trimEnd()}…` : text);
+  const concepts = labels.length ? labels : ["Understand the idea", "Connect it to an example", "Apply what you learned"];
+  const cards = concepts.map((label, index) => {
+    const x = 22 + index * 202;
+    const labelLines = svgLines(label, 25).map((line, lineIndex) => `<tspan x="${x + 94}" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
+    return `<g><path d="M320 110 C320 140 ${x + 94} 132 ${x + 94} 158" fill="none" stroke="${color}" stroke-opacity=".38" stroke-width="3"/><rect x="${x}" y="158" width="188" height="98" rx="18" fill="#fff" stroke="${color}" stroke-opacity=".22" stroke-width="2"/><circle cx="${x + 22}" cy="181" r="11" fill="${color}" fill-opacity=".14"/><text x="${x + 22}" y="185" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="${color}">${index + 1}</text><text x="${x + 94}" y="213" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${labelLines}</text></g>`;
+  }).join("");
+  const titleLines = svgLines(title, 29).map((line, lineIndex) => `<tspan x="320" dy="${lineIndex ? 16 : 0}">${escapeXml(line)}</tspan>`).join("");
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img"><defs><linearGradient id="mapbg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="640" height="280" rx="24" fill="url(#mapbg)"/>${cards}<rect x="180" y="28" width="280" height="82" rx="22" fill="${color}"/><text x="320" y="54" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.2" fill="#fff" fill-opacity=".8">THE CORE IDEA</text><text x="320" y="78" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#fff">${titleLines}</text></svg>`;
+}
+
 /** Built-in editorial illustrations used when the LLM did not supply a diagram. */
 export function builtinIllustration(seed: string, colorName: string | null | undefined): string {
   const c = colorHex(colorName);

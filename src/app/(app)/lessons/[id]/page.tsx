@@ -9,10 +9,10 @@ import ThemeToggle from "@/components/ThemeToggle";
 import SaveLessonButton from "@/components/SaveLessonButton";
 import QuickChallenge, { type QuickChallengeItem } from "@/components/QuickChallenge";
 import {
-  builtinIllustration,
   colorHex,
   deriveTags,
   isSafeSvg,
+  lessonConceptMap,
   svgDataUrl,
 } from "@/lib/presentation";
 
@@ -182,9 +182,10 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const heroColor = colorHex(lesson.category?.color);
   const generatedVisual = lesson.contents.find((c) => c.type === "visual" && isSafeSvg(c.content));
   const source = lesson.contents.find((c) => c.type === "source")?.content;
+  const teachingText = lesson.contents.filter((item) => item.type === "text").map((item) => item.content);
   const heroArt = generatedVisual
     ? generatedVisual.content
-    : builtinIllustration(lesson.title, lesson.category?.color);
+    : lessonConceptMap(lesson.title, teachingText, lesson.category?.color);
   const heroTags = deriveTags(categoryName, lesson.title);
 
   return (
@@ -226,7 +227,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             <img
               src={svgDataUrl(heroArt)}
               alt={`Diagram for ${lesson.title}`}
-              className="h-52 w-full max-w-lg object-contain pt-4"
+              className="h-auto max-h-80 w-full max-w-lg object-contain pt-4"
             />
           </div>
           <div className="p-6 sm:p-8">
@@ -335,9 +336,9 @@ export default function LessonPage({ params }: { params: { id: string } }) {
                 {item.type === "illustration" && (
                   <div className="flex flex-col items-center gap-4">
                     <img
-                      src={svgDataUrl(builtinIllustration(`${lesson.title}${item.id}`, lesson.category?.color))}
-                      alt=""
-                      className="mx-auto h-auto w-full max-w-md"
+                      src={svgDataUrl(lessonConceptMap(`${lesson.title} · visual guide`, [item.content], lesson.category?.color))}
+                      alt={`Concept diagram: ${item.content}`}
+                      className="mx-auto h-auto w-full max-w-2xl"
                     />
                     <p className="text-center text-slate-500 dark:text-slate-400 italic">{item.content}</p>
                   </div>
