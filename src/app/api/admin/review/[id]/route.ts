@@ -21,9 +21,13 @@ export async function PATCH(req: Request, { params }: Context) {
     if (!category) return NextResponse.json({ error: "The selected category no longer exists. Refresh and choose another category." }, { status: 400 });
     const lesson = await prisma.lesson.findFirst({ where: { id: params.id, isPublished: false } });
     if (!lesson) return NextResponse.json({ error: "Pending lesson not found" }, { status: 404 });
-    const published = await prisma.lesson.update({
-      where: { id: lesson.id },
-      data: { isPublished: true, categoryId: category.id },
+    const published = await prisma.$transaction(async (tx) => {
+      const updatedLesson = await tx.lesson.update({
+        where: { id: lesson.id },
+        data: { isPublished: true, categoryId: category.id },
+      });
+      await tx.lessonContent.deleteMany({ where: { lessonId: lesson.id, type: "course_group" } });
+      return updatedLesson;
     });
     return NextResponse.json({ lesson: published });
   } catch (error) {

@@ -6,6 +6,7 @@ import { jsonrepair } from "jsonrepair";
 import { hasReadableSvgText, isSafeSvg, svgRelevanceScore } from "@/lib/presentation";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { randomUUID } from "node:crypto";
 
 type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
 type GeneratedLesson = {
@@ -444,6 +445,7 @@ export async function POST(req: Request) {
       paragraphs: lesson.contents.length ? lesson.contents.map((item) => item.content) : lesson.content ? [lesson.content] : [],
     })));
 
+    const courseGroupId = randomUUID();
     let created = 0;
     let skipped = 0;
     for (let index = 0; index < book.lessons.length; index++) {
@@ -466,6 +468,7 @@ export async function POST(req: Request) {
           isPublished: false,
           contents: {
             create: [
+              { type: "course_group", content: courseGroupId, order: -2 },
               { type: "source", content: item.source, order: -1 },
               ...(item.svg ? [{ type: "visual", content: item.svg, order: 0 }] : []),
               ...(item.keyTakeaways.length ? [{ type: "takeaways", content: JSON.stringify(item.keyTakeaways), order: 1 }] : []),

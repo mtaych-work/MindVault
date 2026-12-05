@@ -11,7 +11,7 @@ export async function GET() {
   const lessons = await prisma.lesson.findMany({
     where: { isPublished: false },
     include: {
-      category: { select: { name: true, color: true } },
+      category: { select: { id: true, name: true, color: true } },
       contents: { orderBy: { order: "asc" } },
     },
     orderBy: { createdAt: "desc" },
