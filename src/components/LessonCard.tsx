@@ -70,10 +70,9 @@ export default function LessonCard({
             </span>
           ))}
         </div>
-        {source && <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400" title={`Source: ${source}`}>
-          <BookOpen className="h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
-          <span className="shrink-0 font-semibold">Source</span>
-          <span className="truncate">{source}</span>
+        {source && <div className="mt-2 flex min-w-0 items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400" title={`Source: ${source}`}>
+          <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
+          <span className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide">Source</span><span className="mt-0.5 block truncate">{source}</span></span>
         </div>}
       </div>
     </Link>

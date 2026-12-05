@@ -226,10 +226,14 @@ export default function LessonPage({ params }: { params: { id: string } }) {
               <p className="text-slate-600 dark:text-slate-300 text-lg">{lesson.description}</p>
             )}
             {source && (
-              <div className="mt-5 flex items-start gap-2 border-t border-slate-100 pt-3 dark:border-white/10" title={`Source: ${source}`}>
-                <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
-                <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">Source</span>
-                <span className="text-xs font-medium leading-5 text-slate-600 dark:text-slate-300">{source}</span>
+              <div className="mt-5 border-t border-slate-100 pt-3 dark:border-white/10" title={`Source: ${source}`}>
+                <div className="flex min-w-0 items-start gap-2">
+                  <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">Source</span>
+                    <span className="mt-0.5 block break-words text-xs font-medium leading-5 text-slate-600 dark:text-slate-300">{source}</span>
+                  </div>
+                </div>
               </div>
             )}
           </div>
