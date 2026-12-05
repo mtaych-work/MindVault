@@ -197,7 +197,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">
                 M
               </div>
-              <span className="font-bold text-xl text-slate-800 tracking-tight">MindVault</span>
+              <Link href="/dashboard" aria-label="MindVault home" className="rounded font-bold text-xl text-slate-800 tracking-tight transition hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-white dark:hover:text-teal-300">MindVault</Link>
             </div>
             <div className="flex items-center gap-4">
               <ThemeToggle />

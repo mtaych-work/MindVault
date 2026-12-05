@@ -47,7 +47,7 @@ export default async function AdminPage() {
       <nav className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
-            <Link href="/dashboard" className="flex items-center gap-2">
+            <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <span className="text-2xl">🧠</span>
               <span className="font-bold text-xl text-gray-900">MindVault</span>
             </Link>

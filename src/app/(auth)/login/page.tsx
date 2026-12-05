@@ -44,10 +44,10 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 px-4 py-8">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-600 text-white mb-4 shadow-lg shadow-indigo-200">
-            <span className="text-2xl">🧠</span>
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">MindVault</h1>
+          <Link href="/" aria-label="MindVault home" className="group inline-flex flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-4">
+            <span className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg shadow-indigo-200 transition group-hover:scale-105">🧠</span>
+            <span className="text-3xl font-bold tracking-tight text-gray-900">MindVault</span>
+          </Link>
           <p className="text-gray-600 mt-2">Sign in to continue your learning journey</p>
         </div>
 
