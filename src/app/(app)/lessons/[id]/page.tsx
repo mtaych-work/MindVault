@@ -52,7 +52,7 @@ interface LearningPathProgress {
   completed: number;
 }
 
-export default function LessonPage({ params }: { params: { id: string } }) {
+export default function LessonPage({ params, guestMode = false }: { params: { id: string }; guestMode?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathId = searchParams.get("path");
@@ -73,7 +73,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     setLoading(true);
     setLesson(null);
-    fetch(`/api/lessons/${params.id}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`)
+    fetch(`${guestMode ? "/api/guest/lessons" : "/api/lessons"}/${params.id}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -92,10 +92,10 @@ export default function LessonPage({ params }: { params: { id: string } }) {
       .finally(() => {
         setLoading(false);
       });
-  }, [params.id, pathId]);
+  }, [guestMode, params.id, pathId]);
 
   function lessonHref(lessonId: string) {
-    return `/lessons/${lessonId}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`;
+    return `${guestMode ? "/try/lesson" : "/lessons"}/${lessonId}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`;
   }
 
   async function finishAndContinue() {
@@ -103,6 +103,16 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     setContinuing(true);
     setContinueError("");
     try {
+      if (guestMode) {
+        const brainBreaksEnabled = window.localStorage.getItem("mindvault-brain-breaks") !== "disabled";
+        if (brainBreaksEnabled && quickChallenges.length > 0 && Math.random() < 0.4) {
+          setShowBrainBreak(true);
+          setContinuing(false);
+        } else {
+          router.push(nextLesson ? lessonHref(nextLesson.id) : "/try");
+        }
+        return;
+      }
       const response = await fetch("/api/progress", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,10 +152,10 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             <p className="text-xs text-slate-400 mt-3 font-mono break-all">Details: {loadError}</p>
           )}
           <button
-            onClick={() => router.push("/dashboard")}
+            onClick={() => router.push(guestMode ? "/try" : "/dashboard")}
             className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition"
           >
-            <ArrowLeft className="h-4 w-4" /> Back to dashboard
+            <ArrowLeft className="h-4 w-4" /> {guestMode ? "Back to sample lessons" : "Back to dashboard"}
           </button>
         </div>
       </div>
@@ -219,13 +229,14 @@ export default function LessonPage({ params }: { params: { id: string } }) {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">
                 M
               </div>
-              <Link href="/dashboard" aria-label="MindVault home" className="rounded font-bold text-xl text-slate-800 tracking-tight transition hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-white dark:hover:text-teal-300">MindVault</Link>
+              <Link href={guestMode ? "/try" : "/dashboard"} aria-label="MindVault home" className="rounded font-bold text-xl text-slate-800 tracking-tight transition hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-white dark:hover:text-teal-300">MindVault</Link>
             </div>
             <div className="flex items-center gap-4">
               <ThemeToggle />
-              <Link href="/saved" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300"><Bookmark className="h-4 w-4" /><span className="hidden sm:inline">Saved</span></Link>
+              {guestMode && <Link href="/" className="text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300">Main page</Link>}
+              {!guestMode && <Link href="/saved" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300"><Bookmark className="h-4 w-4" /><span className="hidden sm:inline">Saved</span></Link>}
               <button
-                onClick={() => router.push("/dashboard")}
+                onClick={() => router.push(guestMode ? "/try" : "/dashboard")}
                 className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
@@ -468,14 +479,14 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             </div>
             <div className="flex shrink-0 flex-col gap-2 sm:items-end">
               <button type="button" onClick={finishAndContinue} disabled={continuing} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-md transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">
-                {continuing ? "Saving progress…" : nextLesson ? "Finish & continue" : "Finish lesson"}<ArrowRight className="h-4 w-4" />
+                {continuing ? (guestMode ? "Opening next lesson…" : "Saving progress…") : nextLesson ? "Finish & continue" : "Finish lesson"}<ArrowRight className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => router.push("/dashboard")} className="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white/70 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-teal-200"><Home className="h-4 w-4" /> Back to learning feed</button>
+              <button type="button" onClick={() => router.push(guestMode ? "/try" : "/dashboard")} className="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white/70 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-teal-200"><Home className="h-4 w-4" /> {guestMode ? "Back to sample lessons" : "Back to learning feed"}</button>
             </div>
           </div>
         </section>
       </main>
-      {showBrainBreak && <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-3xl py-6"><QuickChallenge challenges={quickChallenges} onContinue={() => router.push(nextLesson ? lessonHref(nextLesson.id) : "/dashboard")} onDisable={() => { window.localStorage.setItem("mindvault-brain-breaks", "disabled"); router.push(nextLesson ? lessonHref(nextLesson.id) : "/dashboard"); }} /></div></div>}
+      {showBrainBreak && <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-3xl py-6"><QuickChallenge challenges={quickChallenges} onContinue={() => router.push(nextLesson ? lessonHref(nextLesson.id) : guestMode ? "/try" : "/dashboard")} onDisable={() => { window.localStorage.setItem("mindvault-brain-breaks", "disabled"); router.push(nextLesson ? lessonHref(nextLesson.id) : guestMode ? "/try" : "/dashboard"); }} /></div></div>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import LessonCard, { type LessonCardData } from "@/components/LessonCard";
 type DurationFilter = "all" | "quick" | "medium" | "long";
 type SortOrder = "recommended" | "title" | "shortest";
 
-export default function LessonExplorer({ lessons }: { lessons: LessonCardData[] }) {
+export default function LessonExplorer({ lessons, hrefPrefix = "/lessons" }: { lessons: LessonCardData[]; hrefPrefix?: string }) {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
   const [duration, setDuration] = useState<DurationFilter>("all");
@@ -56,7 +56,7 @@ export default function LessonExplorer({ lessons }: { lessons: LessonCardData[] 
         <p className="mt-3 text-xs font-semibold text-gray-500 dark:text-slate-400" aria-live="polite">Showing {filtered.length} of {lessons.length} lessons</p>
       </div>
 
-      {filtered.length ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((lesson) => <LessonCard key={lesson.id} {...lesson} />)}</div> : <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-white/15 dark:bg-slate-800"><Search className="mx-auto h-7 w-7 text-gray-400 dark:text-slate-500" /><h3 className="mt-3 font-bold text-gray-900 dark:text-white">No lessons match those filters</h3><p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Try a different search or clear the filters.</p><button type="button" onClick={clearFilters} className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950">Clear filters</button></div>}
+      {filtered.length ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((lesson) => <LessonCard key={lesson.id} {...lesson} hrefPrefix={hrefPrefix} />)}</div> : <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center dark:border-white/15 dark:bg-slate-800"><Search className="mx-auto h-7 w-7 text-gray-400 dark:text-slate-500" /><h3 className="mt-3 font-bold text-gray-900 dark:text-white">No lessons match those filters</h3><p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Try a different search or clear the filters.</p><button type="button" onClick={clearFilters} className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950">Clear filters</button></div>}
     </section>
   );
 }

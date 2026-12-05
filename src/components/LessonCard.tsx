@@ -13,6 +13,7 @@ export type LessonCardProps = {
   visualSvg: string | null;
   source?: string | null;
   userId?: string;
+  hrefPrefix?: string;
 };
 export type LessonCardData = Omit<LessonCardProps, "userId">;
 
@@ -26,7 +27,9 @@ export default function LessonCard({
   visualSvg,
   source,
   userId,
+  hrefPrefix = "/lessons",
 }: LessonCardProps) {
+  const lessonHref = `${hrefPrefix}/${id}`;
   const hex = colorHex(categoryColor);
   const art = visualSvg && isSafeSvg(visualSvg) ? visualSvg : builtinIllustration(title, categoryColor);
   const tags = deriveTags(categoryName, title).slice(1);
@@ -34,7 +37,7 @@ export default function LessonCard({
   return (
     <article className="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-slate-900/10 dark:bg-slate-800 dark:ring-white/10 dark:hover:shadow-black/30">
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-white to-slate-100 dark:from-slate-700 dark:to-slate-900">
-        <Link href={`/lessons/${id}`} aria-label={`Open lesson: ${title}`} className="absolute inset-0 z-0">
+        <Link href={lessonHref} aria-label={`Open lesson: ${title}`} className="absolute inset-0 z-0">
         <div className="absolute inset-0 opacity-70" style={{ background: `radial-gradient(circle at 78% 18%, ${hex}38, transparent 43%), radial-gradient(circle at 12% 90%, ${hex}22, transparent 48%)` }} />
         <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
           <span className="max-w-[65%] truncate rounded-full border border-white/70 bg-white/75 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-700 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-950/45 dark:text-slate-100">
@@ -56,7 +59,7 @@ export default function LessonCard({
         </Link>
         {userId && <SaveLessonButton userId={userId} lessonId={id} />}
       </div>
-      <Link href={`/lessons/${id}`} className="flex flex-1 flex-col gap-2 p-5">
+      <Link href={lessonHref} className="flex flex-1 flex-col gap-2 p-5">
         <h3 className="line-clamp-2 text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
         {description && (
           <p className="line-clamp-2 text-sm text-slate-600 dark:text-slate-300">{description}</p>

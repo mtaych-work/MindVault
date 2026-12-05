@@ -37,6 +37,7 @@ export default function HomePage() {
           </h1>
           <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300 sm:text-xl">Explore curious topics, learn in small satisfying steps, and keep the ideas that matter close at hand.</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <Link href="/api/guest-sample" className="inline-flex items-center justify-center gap-2 rounded-2xl border border-teal-200 bg-white/80 px-6 py-4 font-bold text-teal-900 transition hover:-translate-y-0.5 hover:border-teal-400 hover:bg-white dark:border-teal-300/20 dark:bg-white/5 dark:text-teal-100 dark:hover:bg-white/10">Try 10 random lessons <BookOpen className="h-5 w-5" /></Link>
             <Link href="/register" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-teal-700 px-6 py-4 font-bold text-white shadow-xl shadow-teal-900/15 transition hover:-translate-y-0.5 hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950 dark:shadow-teal-950/30 dark:hover:bg-teal-200">Start learning <ArrowRight className="h-5 w-5" /></Link>
             <Link href="#features" className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white/70 px-6 py-4 font-bold text-slate-700 transition hover:border-teal-300 hover:bg-white dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10">Explore the experience</Link>
           </div>
