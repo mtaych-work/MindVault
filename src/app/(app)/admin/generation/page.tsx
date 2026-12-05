@@ -79,7 +79,7 @@ export default function GenerationPage() {
       if (!response.ok) throw new Error(data.error || "Generation failed");
       const warnings: string[] = Array.isArray(data.warnings) ? data.warnings : [];
       setMessage({
-        text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} matching lesson(s) skipped` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
+        text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} identical lesson(s) skipped` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
         kind: warnings.length ? "warning" : "success",
       });
       setSources([newSource()]);

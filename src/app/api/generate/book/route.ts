@@ -67,6 +67,14 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function lessonFingerprint(input: { title: string; description?: string | null; paragraphs: string[] }): string {
+  const body = [input.description ?? "", ...input.paragraphs]
+    .map((part) => part.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+  return body || input.title.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
+
 function isPrivateAddress(address: string): boolean {
   if (isIP(address) === 4) {
     const [a, b] = address.split(".").map(Number);
@@ -338,12 +346,31 @@ export async function POST(req: Request) {
       });
     }
 
+    const existingLessons = await prisma.lesson.findMany({
+      where: { categoryId: category.id },
+      select: {
+        title: true,
+        description: true,
+        content: true,
+        contents: {
+          where: { type: "text" },
+          select: { content: true },
+          orderBy: { order: "asc" },
+        },
+      },
+    });
+    const knownLessonContent = new Set(existingLessons.map((lesson) => lessonFingerprint({
+      title: lesson.title,
+      description: lesson.description,
+      paragraphs: lesson.contents.length ? lesson.contents.map((item) => item.content) : lesson.content ? [lesson.content] : [],
+    })));
+
     let created = 0;
     let skipped = 0;
     for (let index = 0; index < book.lessons.length; index++) {
       const item = book.lessons[index];
-      const existing = await prisma.lesson.findFirst({ where: { title: item.title } });
-      if (existing) {
+      const fingerprint = lessonFingerprint(item);
+      if (knownLessonContent.has(fingerprint)) {
         skipped += 1;
         continue;
       }
@@ -380,6 +407,7 @@ export async function POST(req: Request) {
           },
         },
       });
+      knownLessonContent.add(fingerprint);
       created += 1;
     }
 
