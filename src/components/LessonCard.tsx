@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowUpRight, Clock3 } from "lucide-react";
 import { builtinIllustration, colorHex, deriveTags, isSafeSvg, svgDataUrl } from "@/lib/presentation";
 
 type LessonCardProps = {
@@ -22,23 +23,34 @@ export default function LessonCard({
 }: LessonCardProps) {
   const hex = colorHex(categoryColor);
   const art = visualSvg && isSafeSvg(visualSvg) ? visualSvg : builtinIllustration(title, categoryColor);
-  const tags = deriveTags(categoryName, title);
+  const tags = deriveTags(categoryName, title).slice(1);
 
   return (
     <Link
       href={`/lessons/${id}`}
-      className="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5 transition duration-200 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-800 dark:ring-white/10"
+      className="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-slate-900/10 dark:bg-slate-800 dark:ring-white/10 dark:hover:shadow-black/30"
     >
       <div
-        className="relative aspect-[16/9] overflow-hidden"
-        style={{ background: `linear-gradient(135deg, ${hex}26, ${hex}66)` }}
+        className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-white to-slate-100 dark:from-slate-700 dark:to-slate-900"
       >
+        <div className="absolute inset-0 opacity-70" style={{ background: `radial-gradient(circle at 78% 18%, ${hex}38, transparent 43%), radial-gradient(circle at 12% 90%, ${hex}22, transparent 48%)` }} />
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
+          <span className="max-w-[65%] truncate rounded-full border border-white/70 bg-white/75 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-700 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-950/45 dark:text-slate-100">
+            {categoryName}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/75 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-slate-950/45 dark:text-slate-100">
+            <Clock3 className="h-3 w-3" /> {estimatedMinutes ?? 3} min
+          </span>
+        </div>
         {/* SVG is shown through an img tag, so its markup never runs as page code. */}
         <img
           src={svgDataUrl(art)}
           alt=""
-          className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-105"
+          className="relative h-full w-full object-contain p-3 pt-7 transition duration-500 group-hover:scale-[1.04]"
         />
+        <span className="absolute bottom-3 right-3 flex h-8 w-8 translate-y-2 items-center justify-center rounded-full bg-white/90 text-slate-800 opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 dark:bg-slate-950/80 dark:text-white">
+          <ArrowUpRight className="h-4 w-4" />
+        </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <h3 className="line-clamp-2 text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
@@ -55,9 +67,6 @@ export default function LessonCard({
               #{tag}
             </span>
           ))}
-          <span className="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400">
-            {estimatedMinutes ?? 3} min
-          </span>
         </div>
       </div>
     </Link>

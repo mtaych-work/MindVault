@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { callActiveLLM } from "@/lib/llm";
 import { jsonrepair } from "jsonrepair";
-import { isSafeSvg } from "@/lib/presentation";
+import { builtinIllustration, isSafeSvg } from "@/lib/presentation";
 
 type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
 type GeneratedLesson = {
@@ -45,12 +45,12 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
       "quiz": [
         { "question": "Question text", "options": ["A", "B", "C", "D"], "correctAnswer": 0 }
       ],
-      "visual": { "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" }
+      "visual": { "kind": "flowchart | workflow | comparison | cycle | timeline | labeled illustration | chart", "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" }
     }
   ]
 }
 Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.
-"visual" is optional. When included, "svg" is a single simple flat diagram that explains the lesson's key idea: viewBox 0 0 320 180, bold vibrant fills, at most 6 short text labels of 3 words or fewer, no scripts, no external images, under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
+Every lesson MUST include a topic-specific visual. Choose the best format for that lesson: use a flowchart or workflow for steps and decisions, a cycle for repeating processes, a comparison for related concepts, a timeline for sequences over time, a chart for data, or a labeled illustration for objects and systems. Make the visual teach the actual lesson idea; do not use a generic decorative icon. Use clear arrows and concise labels where they explain relationships. "svg" must be one self-contained SVG with viewBox 0 0 320 180, bold vibrant fills, at most 6 short text labels of 3 words or fewer, no scripts, no external images, and under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
 
 function slugify(value: string): string {
   return value
@@ -70,7 +70,7 @@ function isValidQuiz(q: GeneratedQuiz): boolean {
   );
 }
 
-function parseJsonLoose(text: string): GeneratedBook {
+function parseJsonLoose<T>(text: string): T {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end === -1) {
@@ -78,15 +78,60 @@ function parseJsonLoose(text: string): GeneratedBook {
   }
   const raw = text.slice(start, end + 1);
   try {
-    return JSON.parse(raw) as GeneratedBook;
+    return JSON.parse(raw) as T;
   } catch (error) {
     try {
       // Fixes LLM mistakes such as missing commas, unescaped quotes, and trailing commas.
-      return JSON.parse(jsonrepair(raw)) as GeneratedBook;
+      return JSON.parse(jsonrepair(raw)) as T;
     } catch {
       console.error("Unparseable LLM JSON:", raw.slice(0, 3000));
       throw error;
     }
+  }
+}
+
+async function ensureLessonVisuals(
+  book: ReturnType<typeof parseBook>,
+): Promise<ReturnType<typeof parseBook>> {
+  const missing = book.lessons.filter((lesson) => !lesson.svg);
+  if (missing.length === 0) return book;
+
+  try {
+    const visualPrompt = `Create one concise, topic-specific SVG teaching diagram for each lesson below. Choose the best format for each: flowchart or workflow for steps and decisions, cycle for repeating processes, comparison for related concepts, timeline for sequences, chart for data, or labeled illustration for objects and systems. Do not make decorative generic icons. Return ONLY valid JSON in this shape: {"visuals":[{"title":"exact lesson title","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>"}]}. Each SVG must be self-contained, under 1500 characters, with vibrant fills, clear arrows or relationships, at most 6 short labels of 3 words or fewer, no scripts and no external images. Use single quotes for SVG attributes. Lessons:\n${missing.map((lesson) => `Title: ${lesson.title}\nSummary: ${lesson.description ?? ""}\nKey ideas: ${lesson.paragraphs.join(" ")}`).join("\n\n")}`;
+    const response = await callActiveLLM(
+      "You create clear, accurate educational SVG diagrams. Return only the requested JSON.",
+      visualPrompt,
+      4000,
+    );
+    const parsed = parseJsonLoose<{ visuals?: { title?: string; svg?: unknown }[] }>(response);
+    const svgByTitle = new Map(
+      (parsed.visuals ?? [])
+        .filter((visual): visual is { title: string; svg: string } =>
+          typeof visual.title === "string" &&
+          typeof visual.svg === "string" &&
+          isSafeSvg(visual.svg),
+        )
+        .map((visual) => [visual.title.trim().toLowerCase(), visual.svg.trim()]),
+    );
+    return {
+      ...book,
+      lessons: book.lessons.map((lesson) => ({
+        ...lesson,
+        svg:
+          lesson.svg ??
+          svgByTitle.get(lesson.title.trim().toLowerCase()) ??
+          builtinIllustration(`${lesson.title} ${lesson.description ?? ""}`, "teal"),
+      })),
+    };
+  } catch (error) {
+    console.warn("Could not generate all lesson diagrams; using built-in visual fallback:", error);
+    return {
+      ...book,
+      lessons: book.lessons.map((lesson) => ({
+        ...lesson,
+        svg: lesson.svg ?? builtinIllustration(`${lesson.title} ${lesson.paragraphs.join(" ")}`, "teal"),
+      })),
+    };
   }
 }
 
@@ -143,6 +188,7 @@ export async function POST(req: Request) {
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
       book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000));
     }
+    book = await ensureLessonVisuals(book);
 
     const categoryName = book.category.name.trim();
     // Same find-or-create rules as prisma/seed.ts: categories by name, lessons by title.

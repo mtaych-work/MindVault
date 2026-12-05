@@ -119,7 +119,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual");
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
-  const generatedVisual = contentItems.find((c) => c.type === "visual" && isSafeSvg(c.content));
+  const generatedVisual = lesson.contents.find((c) => c.type === "visual" && isSafeSvg(c.content));
   const heroArt = generatedVisual
     ? generatedVisual.content
     : builtinIllustration(lesson.title, lesson.category?.color);
@@ -154,13 +154,16 @@ export default function LessonPage({ params }: { params: { id: string } }) {
         {/* Lesson header */}
         <div className="mb-8 overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10">
           <div
-            className="flex items-center justify-center p-6"
+            className="relative flex items-center justify-center overflow-hidden p-6"
             style={{ background: `linear-gradient(135deg, ${heroColor}26, ${heroColor}66)` }}
           >
+            <span className="absolute left-5 top-5 z-10 rounded-full border border-white/60 bg-white/75 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[.16em] text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+              Visual guide
+            </span>
             <img
               src={svgDataUrl(heroArt)}
-              alt=""
-              className="h-48 w-full max-w-md object-contain"
+              alt={`Diagram for ${lesson.title}`}
+              className="h-52 w-full max-w-lg object-contain pt-4"
             />
           </div>
           <div className="p-6 sm:p-8">
