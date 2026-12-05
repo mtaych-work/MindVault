@@ -15,11 +15,18 @@ model User {
   role      String   @default("USER") // USER | ADMIN
   interests String   @default("[]") // JSON array of preferred category ids
   recommendationMode String @default("INTERESTS") // INTERESTS | RANDOM
+  trialEndsAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   progress    Progress[]
   quizAttempts QuizAttempt[]
+}
+
+model AppSettings {
+  id Int @id @default(1)
+  trialDays Int? @default(14) // null means unlimited access for newly created learner accounts
+  updatedAt DateTime @updatedAt
 }
 
 model LLMConfig {
