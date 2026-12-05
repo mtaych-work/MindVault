@@ -49,8 +49,29 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     const draft = parseDraft(submission.draftContent);
     if (!draft) return NextResponse.json({ error: "This submission draft is incomplete and cannot be published." }, { status: 422 });
-    const existingCategory = await prisma.category.findFirst({ where: { name: draft.category.name.trim() }, select: { id: true } });
-    const known = new Set(existingCategory ? (await prisma.lesson.findMany({ where: { categoryId: existingCategory.id }, select: { title: true, description: true, contents: { where: { type: "text" }, select: { content: true }, orderBy: { order: "asc" } } })).map((lesson) => [lesson.title, lesson.description ?? "", ...lesson.contents.map((item) => item.content)].map((part) => part.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()).join("\n")) : []);
+    const existingCategory = await prisma.category.findFirst({
+      where: { name: draft.category.name.trim() },
+      select: { id: true },
+    });
+    const existingLessons = existingCategory
+      ? await prisma.lesson.findMany({
+          where: { categoryId: existingCategory.id },
+          select: {
+            title: true,
+            description: true,
+            contents: {
+              where: { type: "text" },
+              select: { content: true },
+              orderBy: { order: "asc" },
+            },
+          },
+        })
+      : [];
+    const known = new Set(existingLessons.map((lesson) =>
+      [lesson.title, lesson.description ?? "", ...lesson.contents.map((item) => item.content)]
+        .map((part) => part.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim())
+        .join("\n"),
+    ));
     const lessonsToPublish = draft.lessons.filter((lesson) => !known.has(fingerprint(lesson)));
     if (!lessonsToPublish.length) return NextResponse.json({ error: "All lessons in this submission already exist. Reject it or review the library before approving." }, { status: 409 });
 
