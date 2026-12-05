@@ -12,7 +12,9 @@ import {
   colorHex,
   deriveTags,
   isSafeSvg,
-  lessonConceptMap,
+  lessonSupportingDiagram,
+  builtinIllustration,
+  svgRelevanceScore,
   svgDataUrl,
 } from "@/lib/presentation";
 
@@ -177,15 +179,29 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     setQuizResult({ correct, total: questions.length });
   };
 
-  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways");
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
-  const generatedVisual = lesson.contents.find((c) => c.type === "visual" && isSafeSvg(c.content));
+  const contentItems = lesson.contents
+    .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways")
+    .filter((item) => item.type !== "illustration" || Boolean(lessonSupportingDiagram([item.content], lesson.category?.color)));
   const source = lesson.contents.find((c) => c.type === "source")?.content;
   const teachingText = lesson.contents.filter((item) => item.type === "text").map((item) => item.content);
-  const heroArt = generatedVisual
-    ? generatedVisual.content
-    : lessonConceptMap(lesson.title, teachingText, lesson.category?.color);
+  const heroArt = builtinIllustration(lesson.title, lesson.category?.color);
+  const generatedVisualMatch = lesson.contents
+    .filter((item) => item.type === "visual" && isSafeSvg(item.content))
+    .flatMap((visual) => contentItems.filter((item) => item.type === "text").map((paragraph) => ({
+      visual,
+      paragraph,
+      score: svgRelevanceScore(visual.content, paragraph.content),
+    })))
+    .filter((match) => match.score > 0)
+    .sort((a, b) => b.score - a.score)[0];
+  const generatedVisual = generatedVisualMatch?.visual;
+  const generatedVisualAnchorId = generatedVisualMatch?.paragraph.id;
+  const inlineDiagramMatch = generatedVisual ? undefined : contentItems
+    .filter((item) => item.type === "text")
+    .map((item) => ({ itemId: item.id, svg: lessonSupportingDiagram([item.content], lesson.category?.color) }))
+    .find((item) => item.svg);
   const heroTags = deriveTags(categoryName, lesson.title);
 
   return (
@@ -226,7 +242,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             </span>
             <img
               src={svgDataUrl(heroArt)}
-              alt={`Diagram for ${lesson.title}`}
+              alt={`Illustration for ${lesson.title}`}
               className="h-auto max-h-80 w-full max-w-lg object-contain pt-4"
             />
           </div>
@@ -323,28 +339,38 @@ export default function LessonPage({ params }: { params: { id: string } }) {
         {/* Content tab */}
         {activeTab === "content" && (
           <div className="space-y-6">
-            {contentItems.map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 dark:bg-slate-800 dark:border-white/10"
-              >
+            {contentItems.map((item) => {
+              const inlineDiagram = item.id === inlineDiagramMatch?.itemId ? inlineDiagramMatch.svg : null;
+              return (
+                <div key={item.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 dark:bg-slate-800 dark:border-white/10">
                 {item.type === "text" && (
-                  <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed">
-                    {item.content}
-                  </div>
+                  <>
+                    <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed whitespace-pre-line">{item.content}</div>
+                    {(inlineDiagram || (generatedVisual && item.id === generatedVisualAnchorId)) && (
+                      <figure className="mt-6 border-t border-slate-100 pt-5 dark:border-white/10">
+                        <img
+                          src={svgDataUrl(generatedVisual && item.id === generatedVisualAnchorId ? generatedVisual.content : inlineDiagram!)}
+                          alt={`Visual explanation for ${lesson.title}`}
+                          className="mx-auto h-auto w-full max-w-md"
+                        />
+                        <figcaption className="mt-2 text-center text-xs font-medium text-slate-500 dark:text-slate-400">{generatedVisual && item.id === generatedVisualAnchorId ? "Illustration for this lesson" : "Visual explanation"}</figcaption>
+                      </figure>
+                    )}
+                  </>
                 )}
                 {item.type === "illustration" && (
                   <div className="flex flex-col items-center gap-4">
                     <img
-                      src={svgDataUrl(lessonConceptMap(`${lesson.title} · visual guide`, [item.content], lesson.category?.color))}
-                      alt={`Concept diagram: ${item.content}`}
-                      className="mx-auto h-auto w-full max-w-2xl"
+                      src={svgDataUrl(lessonSupportingDiagram([item.content], lesson.category?.color)!)}
+                      alt={`Illustration supporting ${lesson.title}: ${item.content}`}
+                      className="mx-auto h-auto w-full max-w-md"
                     />
                     <p className="text-center text-slate-500 dark:text-slate-400 italic">{item.content}</p>
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

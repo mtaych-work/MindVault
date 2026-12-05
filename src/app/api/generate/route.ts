@@ -17,7 +17,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
     }
 
-    const systemPrompt = `You are a microlearning content generator for an app called MindVault. Generate concise, engaging, easy-to-understand learning content in JSON format with fields: title, description, estimatedMinutes, and contents (array of { type: "text" | "illustration", content: string, order: number }). Keep lessons short (2-5 minutes read), use vibrant language, and make concepts intuitive. User prompt: ${prompt}`;
+    const systemPrompt = `You are a microlearning content generator for an app called MindVault. Generate concise, engaging, easy-to-understand learning content in JSON format with fields: title, description, estimatedMinutes, and contents (array of { type: "text" | "illustration", content: string, order: number }). Keep lessons short (2-5 minutes read), use vibrant language, and make concepts intuitive. An illustration is optional: include one only when a specific visual would clarify the material, and omit it when it would be decorative or redundant. User prompt: ${prompt}`;
 
     const responseText = await callActiveLLM(systemPrompt, prompt, 1500);
 

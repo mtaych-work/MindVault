@@ -252,7 +252,7 @@ export default function GenerationPage() {
 
         <form onSubmit={generate} className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-8">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Generate a mini-course</h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">Combine up to five sources into one course. The generation model drafts lessons and visuals, then a separate review model improves them before they enter the admin approval queue.</p>
+          <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">Combine up to five sources into one course. The generation model adds a teaching visual only when it helps explain the lesson, then a separate review model checks the course before it enters the admin approval queue.</p>
           <div className="mt-5 space-y-4">
             {sources.map((item, index) => (
               <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">

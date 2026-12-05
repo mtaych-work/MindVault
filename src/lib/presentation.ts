@@ -53,6 +53,41 @@ export function isSafeSvg(source: string): boolean {
   );
 }
 
+const SVG_LABEL_STOPWORDS = new Set(["about", "after", "before", "from", "into", "over", "that", "then", "this", "through", "under", "with"]);
+
+/** Reject crowded generated labels before a diagram reaches a lesson. */
+export function hasReadableSvgText(svg: string): boolean {
+  const textNodes = Array.from(svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/gi));
+  if (textNodes.length < 2 || textNodes.length > 8) return false;
+  for (const [, attributes, content] of textNodes) {
+    const x = Number(attributes.match(/\bx\s*=\s*['"]([\d.]+)/i)?.[1]);
+    const y = Number(attributes.match(/\by\s*=\s*['"]([\d.]+)/i)?.[1]);
+    const fontSize = Number(attributes.match(/\bfont-size\s*=\s*['"]([\d.]+)/i)?.[1] ?? 12);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || fontSize < 9 || fontSize > 32) return false;
+    const tspans = Array.from(content.matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/gi), (match) => match[1]);
+    const lines = (tspans.length ? tspans : [content])
+      .map((line) => line.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|apos);/g, "x").trim())
+      .filter(Boolean);
+    if (lines.some((line) => line.length > 30 || line.split(/\s+/).length > 5)) return false;
+  }
+  return true;
+}
+
+/** Require a generated SVG to have labels that connect it to the lesson text. */
+export function svgRelevanceScore(svg: string, teachingText: string): number {
+  if (!hasReadableSvgText(svg)) return 0;
+  const labels = Array.from(svg.matchAll(/<(?:text|title)\b[^>]*>([\s\S]*?)<\/(?:text|title)>/gi), (match) => match[1])
+    .join(" ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  const labelWords = new Set(labels.toLowerCase().match(/[a-z0-9]{4,}/g)?.filter((word) => !SVG_LABEL_STOPWORDS.has(word)) ?? []);
+  if (labelWords.size < 2) return 0;
+  const contentWords = new Set(teachingText.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
+  let matches = 0;
+  for (const word of Array.from(labelWords)) if (contentWords.has(word)) matches += 1;
+  return matches;
+}
+
 export function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -83,10 +118,16 @@ function svgLines(value: string, maxLength: number): string[] {
   return lines;
 }
 
-/** A labeled concept map built from a lesson's own text when no reviewed SVG exists. */
-export function lessonConceptMap(title: string, teachingText: string[], colorName: string | null | undefined): string {
+/** Build an inline diagram only when the lesson text signals a visual relationship. */
+export function lessonSupportingDiagram(teachingText: string[], colorName: string | null | undefined): string | null {
   const color = colorHex(colorName);
+  const fullText = teachingText.join(" ");
   const sentences = teachingText.flatMap((text) => text.split(/(?<=[.!?])\s+|\n+/)).map((text) => text.trim()).filter(Boolean);
+  const labels = sentences.slice(0, 3).map((text) => text.replace(/\s+/g, " ").trim()).map((text) => text.length > 90 ? `${text.slice(0, 87).trimEnd()}…` : text);
+
+  if (/\b(?:bottleneck|throughput constraint|constrained resource)\b/i.test(fullText)) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 232" role="img"><defs><linearGradient id="pipebg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="360" height="232" rx="22" fill="url(#pipebg)"/><text x="180" y="34" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="${color}">SYSTEM THROUGHPUT</text><text x="67" y="69" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#49615b">UPSTREAM</text><text x="180" y="69" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="${color}">BOTTLENECK</text><text x="293" y="69" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#49615b">DOWNSTREAM</text><path d="M23 120h314" stroke="${color}" stroke-opacity=".22" stroke-width="25" stroke-linecap="round"/><rect x="27" y="92" width="81" height="56" rx="13" fill="#fff" stroke="${color}" stroke-opacity=".3" stroke-width="2"/><rect x="140" y="103" width="80" height="34" rx="12" fill="${color}"/><rect x="253" y="92" width="81" height="56" rx="13" fill="#fff" stroke="${color}" stroke-opacity=".3" stroke-width="2"/><g fill="${color}"><circle cx="45" cy="120" r="5"/><circle cx="63" cy="120" r="5"/><circle cx="81" cy="120" r="5"/><circle cx="99" cy="120" r="5"/><circle cx="151" cy="120" r="4"/><circle cx="164" cy="120" r="4"/><circle cx="177" cy="120" r="4"/><circle cx="190" cy="120" r="4"/><circle cx="203" cy="120" r="4"/><circle cx="267" cy="120" r="5"/><circle cx="289" cy="120" r="5"/><circle cx="311" cy="120" r="5"/></g><path d="m112 112 8 8-8 8m128-16 8 8-8 8" fill="none" stroke="#49615b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="180" y="176" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#243b37">The narrowest stage caps total output</text><text x="180" y="196" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#49615b">Extra capacity elsewhere cannot raise throughput</text></svg>`;
+  }
   const orderedSteps = teachingText.flatMap((text) => text.split(/\n+/)).filter((line) => /^\s*(?:\d+[.)]|step\s+\d+[:.)-]?)/i.test(line));
   const sequenceParts = sentences.flatMap((sentence) => sentence.split(/(?=\b(?:first(?:ly)?|then|next|finally|after that|once you|before you)\b)/i));
   const markedSteps = sequenceParts.filter((part) => /^\s*(?:first(?:ly)?|then|next|finally|after that|once you|before you)\b/i.test(part));
@@ -105,19 +146,52 @@ export function lessonConceptMap(title: string, teachingText: string[], colorNam
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${height}" role="img"><defs><linearGradient id="flowbg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="360" height="${height}" rx="22" fill="url(#flowbg)"/><text x="180" y="36" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">HOW IT WORKS</text>${stepCards}</svg>`;
   }
 
-  const labels = sentences
-    .map((text) => text.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .map((text) => text.length > 90 ? `${text.slice(0, 87).trimEnd()}…` : text);
+  const comparison = fullText.match(/(.{3,65}?)\s+(?:whereas|compared with|in contrast to|rather than|versus|vs\.?)\s+(.{3,65}?)(?:[.!?;]|$)/i);
+  if (comparison) {
+    const sides = [comparison[1].trim(), comparison[2].trim()];
+    const blocks = sides.map((side, index) => {
+      const x = index ? 188 : 18;
+      const sideLines = svgLines(side, 27).map((line, lineIndex) => `<tspan x="${x + 77}" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
+      return `<rect x="${x}" y="88" width="154" height="144" rx="18" fill="#fff" stroke="${color}" stroke-opacity=".26" stroke-width="2"/><text x="${x + 77}" y="116" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="${color}">OPTION ${index + 1}</text><text x="${x + 77}" y="154" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${sideLines}</text>`;
+    }).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 252" role="img"><rect width="360" height="252" rx="22" fill="${color}" fill-opacity=".08"/><text x="180" y="40" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">COMPARE THE IDEAS</text>${blocks}<circle cx="180" cy="68" r="13" fill="${color}"/><text x="180" y="72" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#fff">VS</text></svg>`;
+  }
+
+  const percentages = fullText.matchAll(/(\d{1,3})%\s*(?:for\s+)?([a-z][a-z\s-]{0,24}?)(?=[(,.;)]|\s+and\s+\d{1,3}%|$)/gi);
+  const portions = Array.from(percentages, (match) => ({ value: Number(match[1]), label: match[2].trim() })).filter((item) => item.value > 0 && item.value <= 100 && item.label);
+  if (portions.length >= 2 && portions.length <= 5 && portions.reduce((sum, item) => sum + item.value, 0) === 100) {
+    const rows = portions.map((portion, index) => {
+      const y = 83 + index * 47;
+      const label = escapeXml(portion.label.replace(/\s+/g, " "));
+      return `<text x="34" y="${y}" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${label} · ${portion.value}%</text><rect x="34" y="${y + 9}" width="292" height="14" rx="7" fill="${color}" fill-opacity=".12"/><rect x="34" y="${y + 9}" width="${292 * portion.value / 100}" height="14" rx="7" fill="${color}" fill-opacity="${0.5 + index * 0.1}"/>`;
+    }).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${104 + portions.length * 47}" role="img"><rect width="360" height="${104 + portions.length * 47}" rx="22" fill="${color}" fill-opacity=".08"/><text x="34" y="47" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="${color}">HOW THE WHOLE IS DIVIDED</text>${rows}</svg>`;
+  }
+
+  if (/\b(?:cycle|feedback loop|loops? back|repeats in a cycle)\b/i.test(fullText) && labels.length >= 3) {
+    const nodes = labels.map((label, index) => {
+      const y = 67 + index * 68;
+      const nodeLines = svgLines(label, 36).map((line, lineIndex) => `<tspan x="178" dy="${lineIndex ? 14 : 0}">${escapeXml(line)}</tspan>`).join("");
+      const arrow = index < labels.length - 1 ? `<path d="M180 ${y + 49}v13m-5-5 5 5 5-5" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : "";
+      return `<rect x="38" y="${y}" width="284" height="50" rx="15" fill="#fff" stroke="${color}" stroke-opacity=".25" stroke-width="2"/><text x="180" y="${y + 29}" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="600" fill="#243b37">${nodeLines}</text>${arrow}`;
+    }).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 290" role="img"><rect width="360" height="290" rx="22" fill="${color}" fill-opacity=".08"/><text x="180" y="38" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">A REPEATING CYCLE</text>${nodes}<path d="M322 232h17V91h-15m5-5-5 5 5 5" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  return null;
+}
+
+/** A simple lesson-level concept map, separate from diagrams embedded in the body. */
+export function lessonConceptMap(title: string, teachingText: string[], colorName: string | null | undefined): string {
+  const color = colorHex(colorName);
+  const labels = teachingText.flatMap((text) => text.split(/(?<=[.!?])\s+|\n+/)).map((text) => text.trim()).filter(Boolean).slice(0, 3);
   const concepts = labels.length ? labels : ["Understand the idea", "Connect it to an example", "Apply what you learned"];
+  const titleLines = svgLines(title, 29).map((line, lineIndex) => `<tspan x="320" dy="${lineIndex ? 16 : 0}">${escapeXml(line)}</tspan>`).join("");
   const cards = concepts.map((label, index) => {
     const x = 22 + index * 202;
     const labelLines = svgLines(label, 25).map((line, lineIndex) => `<tspan x="${x + 94}" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
     return `<g><path d="M320 110 C320 140 ${x + 94} 132 ${x + 94} 158" fill="none" stroke="${color}" stroke-opacity=".38" stroke-width="3"/><rect x="${x}" y="158" width="188" height="98" rx="18" fill="#fff" stroke="${color}" stroke-opacity=".22" stroke-width="2"/><circle cx="${x + 22}" cy="181" r="11" fill="${color}" fill-opacity=".14"/><text x="${x + 22}" y="185" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="${color}">${index + 1}</text><text x="${x + 94}" y="213" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${labelLines}</text></g>`;
   }).join("");
-  const titleLines = svgLines(title, 29).map((line, lineIndex) => `<tspan x="320" dy="${lineIndex ? 16 : 0}">${escapeXml(line)}</tspan>`).join("");
-
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" role="img"><defs><linearGradient id="mapbg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="640" height="280" rx="24" fill="url(#mapbg)"/>${cards}<rect x="180" y="28" width="280" height="82" rx="22" fill="${color}"/><text x="320" y="54" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.2" fill="#fff" fill-opacity=".8">THE CORE IDEA</text><text x="320" y="78" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#fff">${titleLines}</text></svg>`;
 }
 

@@ -22,7 +22,7 @@ type LessonEnhancement = {
   paragraphs: string[];
   keyTakeaways: string[];
   quiz: { question: string; options: string[]; correctAnswer: number };
-  visualSvg: string;
+  visualSvg: string | null;
 };
 type EnhancementPreview = LessonEnhancement & { lessonId: string; lessonTitle: string; generatorModel: string; reviewModel: string };
 
@@ -344,7 +344,8 @@ export default function ContentPage() {
                 <button type="button" onClick={() => { setEnhancement(null); setEnhancementError(""); }} aria-label="Close preview" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10"><X className="h-5 w-5" /></button>
               </header>
               <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-7">
-                <img src={svgDataUrl(enhancement.visualSvg)} alt={`Proposed illustration for ${enhancement.lessonTitle}`} className="mx-auto max-h-64 w-full rounded-2xl bg-slate-50 object-contain p-4 dark:bg-white/[0.04]" />
+                {enhancement.visualSvg && <img src={svgDataUrl(enhancement.visualSvg)} alt={`Proposed illustration for ${enhancement.lessonTitle}`} className="mx-auto max-h-64 w-full rounded-2xl bg-slate-50 object-contain p-4 dark:bg-white/[0.04]" />}
+                {!enhancement.visualSvg && <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:bg-white/5 dark:text-slate-300">No additional illustration was suggested for this lesson.</p>}
                 <div className="space-y-3">{enhancement.paragraphs.map((paragraph, index) => <p key={`${index}-${paragraph}`} className="text-sm leading-7 text-gray-700 dark:text-slate-200">{paragraph}</p>)}</div>
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-300/15 dark:bg-amber-300/[0.06]"><h3 className="font-bold text-amber-900 dark:text-amber-100">Key takeaways</h3><ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-6 text-gray-700 dark:text-slate-200">{enhancement.keyTakeaways.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
                 <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-300/15 dark:bg-violet-300/[0.06]"><p className="text-xs font-extrabold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz preview</p><p className="mt-2 font-bold text-gray-900 dark:text-white">{enhancement.quiz.question}</p><ol className="mt-2 list-inside list-[upper-alpha] space-y-1 text-sm text-gray-700 dark:text-slate-200">{enhancement.quiz.options.map((option, index) => <li key={`${index}-${option}`} className={index === enhancement.quiz.correctAnswer ? "font-semibold text-emerald-800 dark:text-emerald-200" : ""}>{option}{index === enhancement.quiz.correctAnswer ? " · correct answer" : ""}</li>)}</ol></div>
