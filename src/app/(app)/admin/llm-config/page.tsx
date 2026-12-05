@@ -226,18 +226,27 @@ export default function LLMConfigPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Review model (optional)</label>
-              <input
-                list="review-models"
-                value={settings.reviewModel}
-                onChange={(e) => setSettings({ ...settings, reviewModel: e.target.value })}
-                placeholder="Leave blank to reuse the model above"
-                className={inputClass}
-              />
-              <datalist id="review-models">
-                {models?.map((id) => (
-                  <option key={id} value={id} />
-                ))}
-              </datalist>
+              {models && settings.provider === "nim" ? (
+                <select
+                  value={settings.reviewModel}
+                  onChange={(e) => setSettings({ ...settings, reviewModel: e.target.value })}
+                  className={inputClass}
+                >
+                  <option value="">Same as model above</option>
+                  {models.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={settings.reviewModel}
+                  onChange={(e) => setSettings({ ...settings, reviewModel: e.target.value })}
+                  placeholder="Leave blank to reuse the model above"
+                  className={inputClass}
+                />
+              )}
             </div>
 
             <div className="flex gap-3 pt-2">
