@@ -113,15 +113,16 @@ export async function listLLMModels(draft: { baseUrl?: string; apiKey?: string }
   return ids.sort((a, b) => a.localeCompare(b));
 }
 
-/** Sends a system and user prompt to the configured provider and returns the text of the first choice. */
-export async function callActiveLLM(
+/** Sends a system and user prompt through a named model on the active provider. */
+async function callModel(
+  model: string,
   systemPrompt: string,
   userPrompt: string,
   maxTokens = 4000
 ): Promise<string> {
   const config = await resolveLLMConfig();
   if (config.provider === "nim" && !config.apiKey) {
-    throw new Error(`LLM model "${config.model}" (${config.provider}) could not run: no NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.`);
+    throw new Error(`LLM model "${model}" (${config.provider}) could not run: no NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.`);
   }
 
   try {
@@ -132,7 +133,7 @@ export async function callActiveLLM(
         ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
       },
       body: JSON.stringify({
-        model: config.model,
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -157,9 +158,21 @@ export async function callActiveLLM(
     const detail = error instanceof Error ? error.message : "unknown request error";
     if (/\b503\b/.test(detail)) {
       throw new Error(
-        `LLM model "${config.model}" (${config.provider}) is temporarily unavailable (HTTP 503). Open Admin → LLM Configuration and click Test connection. If this model fails, select another available model; if it passes, wait a few minutes and retry course generation.`,
+        `LLM model "${model}" (${config.provider}) is temporarily unavailable (HTTP 503). Open Admin → LLM Configuration and click Test connection. If this model fails, select another available model; if it passes, wait a few minutes and retry course generation.`,
       );
     }
-    throw new Error(`LLM model "${config.model}" (${config.provider}) failed: ${detail}`);
+    throw new Error(`LLM model "${model}" (${config.provider}) failed: ${detail}`);
   }
+}
+
+/** Sends a generation request using the configured course-generation model. */
+export async function callActiveLLM(systemPrompt: string, userPrompt: string, maxTokens = 4000): Promise<string> {
+  const config = await resolveLLMConfig();
+  return callModel(config.model, systemPrompt, userPrompt, maxTokens);
+}
+
+/** Sends an independent review request using the configured review model (or generation model fallback). */
+export async function callReviewLLM(systemPrompt: string, userPrompt: string, maxTokens = 4000): Promise<string> {
+  const config = await resolveLLMConfig();
+  return callModel(config.reviewModel || config.model, systemPrompt, userPrompt, maxTokens);
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Dice5, KeyRound, LockKeyhole, Sparkles, UserRound } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { colorHex } from "@/lib/presentation";
 
 type Category = { id: string; name: string; color: string; _count: { lessons: number } };
 type Profile = { name: string | null; email: string; interests: string[]; recommendationMode: "INTERESTS" | "RANDOM" };
@@ -37,6 +38,7 @@ export default function ProfilePage() {
   }, []);
 
   function toggleInterest(id: string) {
+    setMessage("");
     setInterests((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
 
@@ -53,7 +55,8 @@ export default function ProfilePage() {
       if (!response.ok) throw new Error(data.error || "Could not save preferences");
       setInterests(data.profile.interests);
       setMode(data.profile.recommendationMode);
-      setMessage("Your learning feed is updated.");
+      setProfile((current) => current ? { ...current, interests: data.profile.interests, recommendationMode: data.profile.recommendationMode } : current);
+      setMessage("Saved. These preferences will shape your learning feed.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save preferences");
     } finally {
@@ -88,6 +91,11 @@ export default function ProfilePage() {
     }
   }
 
+  const isPreferencesDirty = Boolean(profile && (
+    mode !== profile.recommendationMode ||
+    [...interests].sort().join(",") !== [...profile.interests].sort().join(",")
+  ));
+
   return (
     <main className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
@@ -107,25 +115,30 @@ export default function ProfilePage() {
         </section>
 
         <section className="rounded-[2rem] border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-9">
-          <div className="mb-7"><p className="mb-2 inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300"><Sparkles className="h-4 w-4" /> Shape your feed</p><h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">What are you curious about?</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 dark:text-slate-300">Choose topics to get more lessons you care about, or switch to surprise me for a fresh random pick each time.</p></div>
+          <div className="mb-7"><p className="mb-2 inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300"><Sparkles className="h-4 w-4" /> Shape your feed</p><h2 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">What are you curious about?</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 dark:text-slate-300">Choose the topics that should guide your recommendations, or select Surprise me to explore the full lesson library at random.</p></div>
 
           {loading ? <p className="py-12 text-center text-sm text-gray-500">Loading your profile…</p> : (
             <>
-              <div className="mb-7 grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => setMode("INTERESTS")} className={`rounded-2xl border p-4 text-left transition ${mode === "INTERESTS" ? "border-teal-500 bg-teal-50 ring-2 ring-teal-500/15 dark:border-teal-300/50 dark:bg-teal-300/10" : "border-gray-200 hover:border-teal-300 dark:border-white/10 dark:hover:border-teal-300/30"}`}>
-                  <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-300/15 dark:text-emerald-200"><Sparkles className="h-5 w-5" /></span><span className="block font-bold text-gray-900 dark:text-white">My interests</span><span className="mt-1 block text-sm text-gray-500 dark:text-slate-400">Prioritize lessons in topics I choose.</span>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <button type="button" aria-pressed={mode === "INTERESTS"} onClick={() => { setMode("INTERESTS"); setMessage(""); }} className={`rounded-2xl border-2 p-4 text-left transition ${mode === "INTERESTS" ? "border-teal-600 bg-teal-50 shadow-md ring-2 ring-teal-500/20 dark:border-teal-300 dark:bg-teal-300/10" : "border-gray-200 hover:border-teal-300 dark:border-white/10 dark:hover:border-teal-300/30"}`}>
+                  <span className="mb-3 flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-300/15 dark:text-emerald-200"><Sparkles className="h-5 w-5" /></span>{mode === "INTERESTS" && <span className="inline-flex items-center gap-1 rounded-full bg-teal-700 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white dark:bg-teal-300 dark:text-slate-950"><Check className="h-3 w-3" />Selected</span>}</span><span className="block font-bold text-gray-900 dark:text-white">My interests</span><span className="mt-1 block text-sm text-gray-600 dark:text-slate-300">Prioritize lessons in the topics you select below.</span>
                 </button>
-                <button type="button" onClick={() => setMode("RANDOM")} className={`rounded-2xl border p-4 text-left transition ${mode === "RANDOM" ? "border-violet-500 bg-violet-50 ring-2 ring-violet-500/15 dark:border-violet-300/50 dark:bg-violet-300/10" : "border-gray-200 hover:border-violet-300 dark:border-white/10 dark:hover:border-violet-300/30"}`}>
-                  <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-300/15 dark:text-violet-200"><Dice5 className="h-5 w-5" /></span><span className="block font-bold text-gray-900 dark:text-white">Surprise me</span><span className="mt-1 block text-sm text-gray-500 dark:text-slate-400">Mix in a random lesson from the library.</span>
+                <button type="button" aria-pressed={mode === "RANDOM"} onClick={() => { setMode("RANDOM"); setMessage(""); }} className={`rounded-2xl border-2 p-4 text-left transition ${mode === "RANDOM" ? "border-violet-600 bg-violet-50 shadow-md ring-2 ring-violet-500/20 dark:border-violet-300 dark:bg-violet-300/10" : "border-gray-200 hover:border-violet-300 dark:border-white/10 dark:hover:border-violet-300/30"}`}>
+                  <span className="mb-3 flex items-center justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-300/15 dark:text-violet-200"><Dice5 className="h-5 w-5" /></span>{mode === "RANDOM" && <span className="inline-flex items-center gap-1 rounded-full bg-violet-700 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white dark:bg-violet-300 dark:text-slate-950"><Check className="h-3 w-3" />Selected</span>}</span><span className="block font-bold text-gray-900 dark:text-white">Surprise me</span><span className="mt-1 block text-sm text-gray-600 dark:text-slate-300">Explore lessons from any topic, chosen at random.</span>
                 </button>
               </div>
 
-              <div className={mode === "RANDOM" ? "opacity-55" : ""}>
-                <div className="mb-3 flex items-center justify-between"><h3 className="font-bold text-gray-900 dark:text-white">Your topics</h3><span className="text-xs text-gray-500 dark:text-slate-400">{interests.length} selected</span></div>
+              <div className={`mb-4 rounded-xl border px-4 py-3 text-sm ${mode === "INTERESTS" ? "border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100" : "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-300/20 dark:bg-violet-300/10 dark:text-violet-100"}`} role="status">
+                <strong>{isPreferencesDirty ? "Unsaved changes:" : "Saved feed rule:"}</strong>{" "}{mode === "INTERESTS" ? <>recommendations prioritize your selected topics{interests.length ? ` (${interests.length} selected)` : " (choose at least one below)"}.</> : <>recommendations can come from any topic. Your {interests.length} selected topic{interests.length === 1 ? "" : "s"} won&apos;t filter the feed.</>}{isPreferencesDirty && " Click Save feed preferences to apply this."}
+              </div>
+
+              <div className={mode === "RANDOM" ? "opacity-75" : ""}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-gray-900 dark:text-white">Your topics</h3><p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">Filled color + check means selected. Click a topic to toggle it.</p></div><span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-700 dark:bg-white/10 dark:text-slate-200">{interests.length} selected</span></div>
                 {categories.length ? <div className="flex flex-wrap gap-2.5">{categories.map((category) => {
                   const selected = interests.includes(category.id);
-                  return <button key={category.id} type="button" disabled={mode === "RANDOM"} onClick={() => toggleInterest(category.id)} aria-pressed={selected} className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${selected ? "border-transparent text-white shadow-sm" : "border-gray-200 bg-white text-gray-600 hover:border-teal-300 hover:text-teal-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:text-teal-200"}`} style={selected ? { backgroundColor: category.color } : undefined}>
-                    {selected && <Check className="h-4 w-4" />}{category.name}<span className={selected ? "text-white/75" : "text-gray-400 dark:text-slate-500"}>{category._count.lessons}</span>
+                  const topicColor = colorHex(category.color);
+                  return <button key={category.id} type="button" disabled={mode === "RANDOM"} onClick={() => toggleInterest(category.id)} aria-pressed={selected} aria-label={`${category.name}, ${selected ? "selected" : "not selected"}, ${category._count.lessons} lessons`} className={`inline-flex items-center gap-2 rounded-full border-2 px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed ${selected ? "border-teal-700 bg-teal-700 text-white shadow-md ring-2 ring-teal-600/30 ring-offset-2 ring-offset-white dark:border-teal-300 dark:bg-teal-300 dark:text-slate-950 dark:ring-teal-300/30 dark:ring-offset-slate-800" : "border-gray-300 bg-white text-gray-700 hover:border-teal-500 hover:bg-teal-50 dark:border-white/20 dark:bg-white/5 dark:text-slate-200 dark:hover:border-teal-300 dark:hover:bg-teal-300/10"}`}>
+                    <span className={`flex h-4 w-4 items-center justify-center rounded-full ${selected ? "bg-white/20 dark:bg-slate-950/15" : "border-2 border-gray-400 dark:border-slate-500"}`}>{selected ? <Check className="h-3 w-3" /> : <span className="h-2 w-2 rounded-full" style={{ backgroundColor: topicColor }} />}</span>{category.name}<span className={`rounded-full px-1.5 text-[11px] ${selected ? "bg-black/10 text-white dark:bg-slate-950/10 dark:text-slate-950" : "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-slate-400"}`}>{category._count.lessons}</span>
                   </button>;
                 })}</div> : <p className="rounded-2xl bg-gray-50 p-5 text-sm text-gray-500 dark:bg-white/5 dark:text-slate-400">Topics will appear here as lessons are added.</p>}
                 {mode === "INTERESTS" && interests.length === 0 && <p className="mt-3 text-xs text-amber-700 dark:text-amber-200">Select at least one topic, or choose Surprise me to explore the full library at random.</p>}
@@ -133,7 +146,7 @@ export default function ProfilePage() {
 
               <div className="mt-8 flex flex-col-reverse items-center justify-between gap-4 border-t border-gray-100 pt-6 dark:border-white/10 sm:flex-row">
                 <p className="min-h-5 text-sm text-teal-700 dark:text-teal-300" role="status" aria-live="polite">{message}</p>
-                <button type="button" onClick={savePreferences} disabled={saving || loading || (mode === "INTERESTS" && interests.length === 0)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 font-bold text-white shadow-md transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200 sm:w-auto">{saving ? "Saving…" : "Save preferences"}<Check className="h-4 w-4" /></button>
+                <button type="button" onClick={savePreferences} disabled={saving || loading || !isPreferencesDirty || (mode === "INTERESTS" && interests.length === 0)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 font-bold text-white shadow-md transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200 sm:w-auto">{saving ? "Saving…" : isPreferencesDirty ? "Save feed preferences" : "Preferences saved"}<Check className="h-4 w-4" /></button>
               </div>
             </>
           )}

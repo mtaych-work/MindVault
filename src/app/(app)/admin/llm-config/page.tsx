@@ -262,7 +262,7 @@ export default function LLMConfigPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Review model (optional)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Review model</label>
               {models && settings.provider === "nim" ? (
                 <select
                   value={settings.reviewModel}
@@ -280,11 +280,11 @@ export default function LLMConfigPage() {
                 <input
                   value={settings.reviewModel}
                   onChange={(e) => { setSettings({ ...settings, reviewModel: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
-                  placeholder="Leave blank to reuse the model above"
+                  placeholder="Choose a different model for course review"
                   className={inputClass}
                 />
               )}
-              <p className="text-xs text-gray-500 mt-1">Test connection sends a small request to both selected models. Leave blank to use the generation model for both jobs.</p>
+              <p className="text-xs text-gray-500 mt-1">Course generation requires a different review model. It will independently review and improve each draft before it enters the admin approval queue. Test connection sends a small request to both selected models.</p>
             </div>
 
             {modelChecks && (
