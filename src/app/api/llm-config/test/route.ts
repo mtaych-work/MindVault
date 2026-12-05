@@ -3,6 +3,8 @@ import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { listLLMModels, resolveLLMConfig } from "@/lib/llm";
 
+export const maxDuration = 120;
+
 type ModelCheck = {
   purpose: "generation" | "review";
   model: string;
@@ -14,7 +16,7 @@ function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
 }
 
-async function probeModel(baseUrl: string, apiKey: string, model: string): Promise<{ ok: boolean; message: string }> {
+async function probeModel(baseUrl: string, apiKey: string, model: string, timeoutMs = 30_000): Promise<{ ok: boolean; message: string }> {
   try {
     const response = await fetch(`${normalizeBaseUrl(baseUrl)}/chat/completions`, {
       method: "POST",
@@ -31,7 +33,7 @@ async function probeModel(baseUrl: string, apiKey: string, model: string): Promi
         max_tokens: 4,
         temperature: 0,
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!response.ok) {
@@ -74,6 +76,22 @@ export async function POST(req: Request) {
       : saved.provider === provider ? saved.apiKey : "");
     const models = await listLLMModels({ baseUrl, apiKey });
     if (body.listOnly === true) return NextResponse.json({ ok: true, models, checks: [] });
+
+    if (body.scanModels === true) {
+      if (!models.length) {
+        return NextResponse.json({ ok: false, models, attempts: [], error: "The provider did not return any models to check. Verify the API key and provider URL." });
+      }
+      const candidates = [...new Set([model, ...models].filter((candidate): candidate is string => Boolean(candidate && models.includes(candidate))))].slice(0, 8);
+      const attempts: Array<{ model: string; ok: boolean; message: string }> = [];
+      for (const candidate of candidates) {
+        const check = await probeModel(baseUrl, apiKey, candidate, 12_000);
+        attempts.push({ model: candidate, ...check });
+        if (check.ok) {
+          return NextResponse.json({ ok: true, models, attempts, workingModel: candidate });
+        }
+      }
+      return NextResponse.json({ ok: false, models, attempts, error: `None of the first ${attempts.length} available models completed a test request. Check the failures below, then retry or verify your NVIDIA API access.` });
+    }
 
     if (!model) {
       return NextResponse.json({ ok: false, models, error: "Choose a generation model before testing." });

@@ -32,6 +32,8 @@ type GeneratedBook = {
 const MAX_LESSONS = 8;
 const COLORS = ["indigo", "purple", "emerald", "rose", "blue", "amber"];
 
+export const maxDuration = 300;
+
 const systemPrompt = `You are a microlearning content author for an app called MindVault.
 Given a book title, create a short course based on the book's key ideas.
 Respond with ONLY a JSON object, no prose, in this exact shape:

@@ -2,7 +2,8 @@ import prisma from "@/lib/prisma";
 import { decrypt, encrypt } from "@/lib/encryption";
 import { PROVIDER_PRESETS, isProviderId, type LLMSettings, type ProviderId } from "@/lib/llm-providers";
 
-const REQUEST_TIMEOUT_MS = 60_000;
+const MODEL_LIST_TIMEOUT_MS = 30_000;
+const LLM_REQUEST_TIMEOUT_MS = 120_000;
 
 export interface LLMConfig {
   provider: ProviderId;
@@ -102,7 +103,7 @@ export async function listLLMModels(draft: { baseUrl?: string; apiKey?: string }
 
   const res = await fetch(`${baseUrl}/models`, {
     headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Provider returned ${res.status} ${res.statusText}`);
@@ -139,7 +140,7 @@ export async function callActiveLLM(
         temperature: 0.7,
         max_tokens: maxTokens,
       }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
     });
 
     if (!res.ok) {

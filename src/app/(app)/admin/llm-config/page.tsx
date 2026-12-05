@@ -8,6 +8,7 @@ import type { LLMSettings, ProviderId, ProviderPreset } from "@/lib/llm-provider
 
 type Message = { text: string; type: "success" | "error" };
 type ModelCheck = { purpose: "generation" | "review"; model: string; ok: boolean; message: string };
+type ScanAttempt = { model: string; ok: boolean; message: string };
 
 export default function LLMConfigPage() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function LLMConfigPage() {
   const [apiKey, setApiKey] = useState("");
   const [models, setModels] = useState<string[] | null>(null);
   const [modelChecks, setModelChecks] = useState<ModelCheck[] | null>(null);
+  const [scanAttempts, setScanAttempts] = useState<ScanAttempt[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
@@ -46,6 +48,7 @@ export default function LLMConfigPage() {
     setSettings({ ...settings, provider, baseUrl: presets[provider].baseUrl, model: presets[provider].model });
     setModels(null);
     setModelChecks(null);
+    setScanAttempts(null);
     setMessage(null);
   }
 
@@ -95,6 +98,7 @@ export default function LLMConfigPage() {
     listOnly = false,
   ) {
     setModelChecks(null);
+    setScanAttempts(null);
     run(listOnly ? "Loading the provider model list…" : "Testing both selected models…", async () => {
       const res = await fetch("/api/llm-config/test", {
         method: "POST",
@@ -114,6 +118,25 @@ export default function LLMConfigPage() {
         throw new Error(failures.length ? `Please choose a usable model. ${failures.join(" ")}` : result.error ?? "Model test failed.");
       }
       return `Both selected models are ready. ${list.length} model(s) available.`;
+    });
+  }
+
+  function findWorkingModel() {
+    if (!settings) return;
+    setModelChecks(null);
+    setScanAttempts(null);
+    run("Checking available models…", async () => {
+      const res = await fetch("/api/llm-config/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...settings, apiKey: apiKey || undefined, scanModels: true }),
+      });
+      const result = await res.json();
+      setModels(result.models ?? []);
+      setScanAttempts(result.attempts ?? []);
+      if (!result.ok || !result.workingModel) throw new Error(result.error ?? "No usable model was found.");
+      setSettings((current) => current ? { ...current, model: result.workingModel, reviewModel: "" } : current);
+      return `Found a responding model: ${result.workingModel}. It is selected but not saved yet.`;
     });
   }
 
@@ -187,7 +210,7 @@ export default function LLMConfigPage() {
               <input
                 type="url"
                 value={settings.baseUrl}
-                onChange={(e) => { setSettings({ ...settings, baseUrl: e.target.value }); setModelChecks(null); }}
+                onChange={(e) => { setSettings({ ...settings, baseUrl: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
                 required
                 className={inputClass}
               />
@@ -200,7 +223,7 @@ export default function LLMConfigPage() {
                   type="password"
                   autoComplete="off"
                   value={apiKey}
-                  onChange={(e) => { setApiKey(e.target.value); setModelChecks(null); }}
+                  onChange={(e) => { setApiKey(e.target.value); setModelChecks(null); setScanAttempts(null); }}
                   placeholder={settings.apiKeySet ? "Saved; leave blank to keep" : "nvapi-…"}
                   className={inputClass}
                 />
@@ -215,7 +238,7 @@ export default function LLMConfigPage() {
               {models && settings.provider === "nim" ? (
                 <select
                   value={settings.model}
-                  onChange={(e) => { setSettings({ ...settings, model: e.target.value }); setModelChecks(null); }}
+                  onChange={(e) => { setSettings({ ...settings, model: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
                   required
                   className={inputClass}
                 >
@@ -228,7 +251,7 @@ export default function LLMConfigPage() {
               ) : (
                 <input
                   value={settings.model}
-                  onChange={(e) => { setSettings({ ...settings, model: e.target.value }); setModelChecks(null); }}
+                  onChange={(e) => { setSettings({ ...settings, model: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
                   required
                   className={inputClass}
                 />
@@ -243,7 +266,7 @@ export default function LLMConfigPage() {
               {models && settings.provider === "nim" ? (
                 <select
                   value={settings.reviewModel}
-                  onChange={(e) => { setSettings({ ...settings, reviewModel: e.target.value }); setModelChecks(null); }}
+                  onChange={(e) => { setSettings({ ...settings, reviewModel: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
                   className={inputClass}
                 >
                   <option value="">Same as model above</option>
@@ -256,7 +279,7 @@ export default function LLMConfigPage() {
               ) : (
                 <input
                   value={settings.reviewModel}
-                  onChange={(e) => { setSettings({ ...settings, reviewModel: e.target.value }); setModelChecks(null); }}
+                  onChange={(e) => { setSettings({ ...settings, reviewModel: e.target.value }); setModelChecks(null); setScanAttempts(null); }}
                   placeholder="Leave blank to reuse the model above"
                   className={inputClass}
                 />
@@ -279,6 +302,21 @@ export default function LLMConfigPage() {
               </div>
             )}
 
+            {scanAttempts && (
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5" aria-live="polite">
+                <h3 className="mb-1 text-sm font-bold text-gray-900 dark:text-white">Model discovery results</h3>
+                <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">Checked up to 8 models with short inference requests.</p>
+                <div className="space-y-2">
+                  {scanAttempts.map((attempt) => (
+                    <div key={attempt.model} className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${attempt.ok ? "bg-green-50 text-green-800 dark:bg-green-300/10 dark:text-green-200" : "bg-red-50 text-red-800 dark:bg-red-300/10 dark:text-red-200"}`}>
+                      {attempt.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />}
+                      <span><strong>{attempt.model}</strong><br />{attempt.message}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex gap-3 pt-2">
               <button
                 type="submit"
@@ -298,6 +336,19 @@ export default function LLMConfigPage() {
                 <Plug className="w-4 h-4" />
               </button>
             </div>
+            {settings.provider === "nim" && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={findWorkingModel}
+                  className="w-full rounded-xl border border-amber-300 bg-amber-50 py-3 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-70 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-100 dark:hover:bg-amber-300/20"
+                >
+                  {busy && busyLabel.startsWith("Checking") ? "Checking models…" : "Find a working model"}
+                </button>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Sends small test requests to up to 8 listed models. This may use a small amount of NVIDIA API quota. The first responding model is selected; click Save to keep it.</p>
+              </div>
+            )}
           </form>
         )}
       </div>

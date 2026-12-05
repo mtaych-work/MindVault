@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CheckCircle2, Clock3, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CheckCircle2, Clock3, LoaderCircle, Sparkles, Trash2 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { isSafeSvg, svgDataUrl } from "@/lib/presentation";
 
@@ -121,7 +121,7 @@ export default function GenerationPage() {
             <input type="text" required value={bookTitle} onChange={(event) => setBookTitle(event.target.value)} placeholder="e.g. The 7 Habits of Highly Effective People" className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />
             <button type="submit" disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><Sparkles className="h-4 w-4" />{generating ? "Generating…" : "Generate course"}</button>
           </div>
-          {generating && <div className="mt-4" role="status" aria-live="polite"><div className="h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-300/10"><div className="h-full w-1/3 animate-pulse rounded-full bg-teal-600 dark:bg-teal-300" /></div><p className="mt-2 text-sm text-gray-500 dark:text-slate-400">Writing the course and diagrams… {elapsed}s elapsed. Keep this page open while it generates.</p></div>}
+          {generating && <div className="mt-4" role="status" aria-live="polite"><div role="progressbar" aria-label="Course generation" aria-valuetext="Generation in progress" className="relative h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-300/10"><div aria-hidden="true" className="progress-indeterminate rounded-full bg-teal-600 dark:bg-teal-300" /></div><p className="mt-2 flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-teal-700 dark:text-teal-300" />Still generating your course… {elapsed}s elapsed. Keep this page open.</p></div>}
           {message && <p className={`mt-4 text-sm font-medium ${message.kind === "success" ? "text-emerald-700 dark:text-emerald-300" : message.kind === "warning" ? "text-amber-800 dark:text-amber-200" : "text-red-700 dark:text-red-300"}`} role="status" aria-live="polite">{message.text}</p>}
         </form>
 
