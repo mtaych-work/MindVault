@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Edit3, BookOpen, LayoutGrid } from "lucide-react";
+import { Plus, Trash2, Edit3, BookOpen, LayoutGrid, Sparkles, LoaderCircle, X, CheckCircle2 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { svgDataUrl } from "@/lib/presentation";
 
 type Category = { id: string; name: string; slug: string };
 type Lesson = { id: string; title: string; slug?: string; categoryId: string; readTime?: number; estimatedMinutes?: number; isPublished?: boolean; contents?: { type: string; content: string }[] };
@@ -16,6 +17,13 @@ type FormData = {
   readTime?: string | number;
   source?: string;
 };
+type LessonEnhancement = {
+  paragraphs: string[];
+  keyTakeaways: string[];
+  quiz: { question: string; options: string[]; correctAnswer: number };
+  visualSvg: string;
+};
+type EnhancementPreview = LessonEnhancement & { lessonId: string; lessonTitle: string; generatorModel: string; reviewModel: string };
 
 export default function ContentPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -25,6 +33,11 @@ export default function ContentPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formType, setFormType] = useState<"category" | "lesson">("category");
   const [formData, setFormData] = useState<FormData>({});
+  const [enhancingId, setEnhancingId] = useState<string | null>(null);
+  const [enhancement, setEnhancement] = useState<EnhancementPreview | null>(null);
+  const [enhancementError, setEnhancementError] = useState("");
+  const [applyingEnhancement, setApplyingEnhancement] = useState(false);
+  const [enhancementNotice, setEnhancementNotice] = useState("");
   const router = useRouter();
 
   useEffect(() => {
@@ -96,6 +109,45 @@ export default function ContentPage() {
     }
   }
 
+  async function generateEnhancement(lesson: Lesson) {
+    setEnhancingId(lesson.id);
+    setEnhancement(null);
+    setEnhancementError("");
+    setEnhancementNotice("");
+    try {
+      const response = await fetch(`/api/admin/lessons/${lesson.id}/enhance`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate an enhancement");
+      setEnhancement({ ...data.enhancement, lessonId: lesson.id, lessonTitle: lesson.title, generatorModel: data.generatorModel, reviewModel: data.reviewModel });
+    } catch (error) {
+      setEnhancementError(error instanceof Error ? error.message : "Could not generate an enhancement");
+    } finally {
+      setEnhancingId(null);
+    }
+  }
+
+  async function applyEnhancement() {
+    if (!enhancement) return;
+    setApplyingEnhancement(true);
+    setEnhancementError("");
+    try {
+      const response = await fetch(`/api/admin/lessons/${enhancement.lessonId}/enhance`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enhancement: { paragraphs: enhancement.paragraphs, keyTakeaways: enhancement.keyTakeaways, quiz: enhancement.quiz, visualSvg: enhancement.visualSvg } }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not apply the update");
+      setEnhancement(null);
+      setEnhancementNotice(`“${enhancement.lessonTitle}” was updated.`);
+      await loadData();
+    } catch (error) {
+      setEnhancementError(error instanceof Error ? error.message : "Could not apply the update");
+    } finally {
+      setApplyingEnhancement(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -146,6 +198,8 @@ export default function ContentPage() {
             <span>Add {activeTab === "categories" ? "Category" : "Lesson"}</span>
           </button>
         </div>
+
+        {enhancementNotice && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{enhancementNotice}</p>}
 
         <div className="flex gap-4 mb-6">
           <button
@@ -245,6 +299,17 @@ export default function ContentPage() {
                     <td className="px-6 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
                     <td className="px-6 py-4 text-right">
                       <button
+                        type="button"
+                        onClick={() => generateEnhancement(les)}
+                        disabled={enhancingId !== null}
+                        title="Generate a reviewed content and illustration update"
+                        aria-label={`Enhance ${les.title}`}
+                        className="mr-2 inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+                      >
+                        {enhancingId === les.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                        <span className="hidden xl:inline">Enhance</span>
+                      </button>
+                      <button
                         onClick={() => {
                           setFormType("lesson");
                           setFormData({ ...les, readTime: les.estimatedMinutes, source: les.contents?.find((item) => item.type === "source")?.content ?? "" });
@@ -265,6 +330,28 @@ export default function ContentPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {enhancementError && !enhancement && <p className="fixed bottom-4 right-4 z-[60] max-w-lg rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-700 shadow-xl" role="alert">{enhancementError}</p>}
+
+        {enhancement && (
+          <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm" role="presentation">
+            <section role="dialog" aria-modal="true" aria-labelledby="enhancement-title" className="mx-auto my-4 w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900">
+              <header className="flex items-start justify-between gap-4 border-b border-gray-100 p-5 dark:border-white/10 sm:p-7">
+                <div><p className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[.15em] text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" />AI reviewed update</p><h2 id="enhancement-title" className="mt-1 text-2xl font-black text-gray-900 dark:text-white">{enhancement.lessonTitle}</h2><p className="mt-2 text-sm text-gray-500 dark:text-slate-400">Review this refreshed lesson before applying it to the published version.</p></div>
+                <button type="button" onClick={() => { setEnhancement(null); setEnhancementError(""); }} aria-label="Close preview" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10"><X className="h-5 w-5" /></button>
+              </header>
+              <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-7">
+                <img src={svgDataUrl(enhancement.visualSvg)} alt={`Proposed illustration for ${enhancement.lessonTitle}`} className="mx-auto max-h-64 w-full rounded-2xl bg-slate-50 object-contain p-4 dark:bg-white/[0.04]" />
+                <div className="space-y-3">{enhancement.paragraphs.map((paragraph, index) => <p key={`${index}-${paragraph}`} className="text-sm leading-7 text-gray-700 dark:text-slate-200">{paragraph}</p>)}</div>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-300/15 dark:bg-amber-300/[0.06]"><h3 className="font-bold text-amber-900 dark:text-amber-100">Key takeaways</h3><ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-6 text-gray-700 dark:text-slate-200">{enhancement.keyTakeaways.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
+                <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-300/15 dark:bg-violet-300/[0.06]"><p className="text-xs font-extrabold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz preview</p><p className="mt-2 font-bold text-gray-900 dark:text-white">{enhancement.quiz.question}</p><ol className="mt-2 list-inside list-[upper-alpha] space-y-1 text-sm text-gray-700 dark:text-slate-200">{enhancement.quiz.options.map((option, index) => <li key={`${index}-${option}`} className={index === enhancement.quiz.correctAnswer ? "font-semibold text-emerald-800 dark:text-emerald-200" : ""}>{option}{index === enhancement.quiz.correctAnswer ? " · correct answer" : ""}</li>)}</ol></div>
+                <p className="text-xs text-gray-500 dark:text-slate-400">Drafted by {enhancement.generatorModel} and reviewed by {enhancement.reviewModel}. Applying replaces the lesson text, quiz, highlights, and illustration; its title, source, category, and learner progress are retained.</p>
+                {enhancementError && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:bg-red-300/10 dark:text-red-200" role="alert">{enhancementError}</p>}
+              </div>
+              <footer className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50/70 p-5 dark:border-white/10 dark:bg-black/10 sm:flex-row sm:justify-end sm:p-6"><button type="button" onClick={() => { setEnhancement(null); setEnhancementError(""); }} disabled={applyingEnhancement} className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">Keep existing lesson</button><button type="button" onClick={applyEnhancement} disabled={applyingEnhancement} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{applyingEnhancement ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{applyingEnhancement ? "Applying update…" : "Apply reviewed update"}</button></footer>
+            </section>
           </div>
         )}
 
