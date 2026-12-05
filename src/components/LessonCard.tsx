@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Clock3 } from "lucide-react";
+import { ArrowUpRight, BookOpen, Clock3 } from "lucide-react";
 import { builtinIllustration, colorHex, deriveTags, isSafeSvg, svgDataUrl } from "@/lib/presentation";
 
 type LessonCardProps = {
@@ -10,6 +10,7 @@ type LessonCardProps = {
   categoryName: string;
   categoryColor: string | null;
   visualSvg: string | null;
+  source?: string | null;
 };
 
 export default function LessonCard({
@@ -20,6 +21,7 @@ export default function LessonCard({
   categoryName,
   categoryColor,
   visualSvg,
+  source,
 }: LessonCardProps) {
   const hex = colorHex(categoryColor);
   const art = visualSvg && isSafeSvg(visualSvg) ? visualSvg : builtinIllustration(title, categoryColor);
@@ -68,6 +70,11 @@ export default function LessonCard({
             </span>
           ))}
         </div>
+        {source && <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400" title={`Source: ${source}`}>
+          <BookOpen className="h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
+          <span className="shrink-0 font-semibold">Source</span>
+          <span className="truncate">{source}</span>
+        </div>}
       </div>
     </Link>
   );

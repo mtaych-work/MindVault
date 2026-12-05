@@ -18,6 +18,7 @@ type GeneratedLesson = {
 type ParsedLesson = {
   title: string;
   description?: string;
+  source: string;
   estimatedMinutes?: number;
   paragraphs: string[];
   quiz: GeneratedQuiz[];
@@ -40,6 +41,7 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
     {
       "title": "Lesson title",
       "description": "One sentence summary",
+      "source": "The exact book title supplied by the user",
       "estimatedMinutes": 3,
       "paragraphs": ["Short, clear paragraph", "Another paragraph"],
       "quiz": [
@@ -50,6 +52,7 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
   ]
 }
 Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.
+Include "source" for every lesson and use the exact book title from the user prompt. Do not invent chapter names, page numbers, authors, or other citation details that were not supplied.
 Every lesson MUST include a topic-specific visual. Choose the best format for that lesson: use a flowchart or workflow for steps and decisions, a cycle for repeating processes, a comparison for related concepts, a timeline for sequences over time, a chart for data, or a labeled illustration for objects and systems. Make the visual teach the actual lesson idea; do not use a generic decorative icon. Use clear arrows and concise labels where they explain relationships. "svg" must be one self-contained SVG with viewBox 0 0 320 180, bold vibrant fills, at most 6 short text labels of 3 words or fewer, no scripts, no external images, and under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
 
 function slugify(value: string): string {
@@ -135,7 +138,7 @@ async function ensureLessonVisuals(
   }
 }
 
-function parseBook(text: string): { category: GeneratedBook["category"]; lessons: ParsedLesson[] } {
+function parseBook(text: string, sourceTitle: string): { category: GeneratedBook["category"]; lessons: ParsedLesson[] } {
   const data = parseJsonLoose(text);
 
   if (!data.category?.name || !Array.isArray(data.lessons)) {
@@ -148,6 +151,7 @@ function parseBook(text: string): { category: GeneratedBook["category"]; lessons
     .map((l) => ({
       title: l.title,
       description: typeof l.description === "string" ? l.description : undefined,
+      source: sourceTitle,
       estimatedMinutes: typeof l.estimatedMinutes === "number" ? l.estimatedMinutes : undefined,
       paragraphs: Array.isArray(l.paragraphs)
         ? l.paragraphs.filter((p): p is string => typeof p === "string" && p.trim() !== "")
@@ -181,12 +185,12 @@ export async function POST(req: Request) {
     let book: ReturnType<typeof parseBook>;
     try {
       // Lessons include SVG diagrams, so allow a longer reply than the default.
-      book = parseBook(await callActiveLLM(systemPrompt, userPrompt, 8000));
+      book = parseBook(await callActiveLLM(systemPrompt, userPrompt, 8000), bookTitle.trim());
     } catch (firstError) {
       if (!(firstError instanceof SyntaxError)) throw firstError;
       // The model produced invalid JSON; ask once more and point out the problem.
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
-      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000));
+      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000), bookTitle.trim());
     }
     book = await ensureLessonVisuals(book);
 
@@ -227,6 +231,7 @@ export async function POST(req: Request) {
           isPublished: true,
           contents: {
             create: [
+              { type: "source", content: item.source, order: -1 },
               ...(item.svg ? [{ type: "visual", content: item.svg, order: 0 }] : []),
               ...item.paragraphs.map((p, i) => ({
                 type: "text",
