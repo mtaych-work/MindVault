@@ -83,9 +83,7 @@ export async function PATCH(
     const data: { title?: string; slug?: string; categoryId?: string; estimatedMinutes?: number } = {};
     if (typeof body.title === "string" && body.title.trim()) {
       data.title = body.title.trim();
-      data.slug = typeof body.slug === "string" && body.slug.trim()
-        ? body.slug.trim()
-        : body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      data.slug = body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     }
     if (typeof body.categoryId === "string" && body.categoryId) data.categoryId = body.categoryId;
     const minutes = Number(body.readTime ?? body.estimatedMinutes);

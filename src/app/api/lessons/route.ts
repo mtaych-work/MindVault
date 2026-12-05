@@ -10,7 +10,7 @@ export async function GET() {
   }
 
   const lessons = await prisma.lesson.findMany({
-    where: session.user.role === "ADMIN" ? undefined : { isPublished: true },
+    where: session.user.role === "ADMIN" ? {} : { isPublished: true },
     include: {
       category: true,
       contents: {
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
         title,
         slug: generatedSlug,
         categoryId,
-        estimatedMinutes: readTime || 5,
+        estimatedMinutes: Number.isFinite(Number(readTime)) && Number(readTime) > 0 ? Math.floor(Number(readTime)) : 5,
         description: description || null,
       },
     });
