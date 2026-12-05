@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CheckCircle2, Clock3, LoaderCircle, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CheckCircle2, Clock3, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { isSafeSvg, svgDataUrl } from "@/lib/presentation";
 
@@ -15,6 +15,12 @@ type PendingLesson = {
   category: { name: string; color: string };
   contents: LessonContent[];
 };
+type SourceType = "book" | "website" | "article" | "idea";
+type GenerationSource = { id: string; type: SourceType; reference: string; content: string };
+
+function newSource(): GenerationSource {
+  return { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type: "book", reference: "", content: "" };
+}
 
 function formatQuiz(content: string): string {
   try {
@@ -27,9 +33,10 @@ function formatQuiz(content: string): string {
 }
 
 export default function GenerationPage() {
-  const [sourceType, setSourceType] = useState<"book" | "website" | "article" | "idea">("book");
-  const [source, setSource] = useState("");
-  const [sourceContent, setSourceContent] = useState("");
+  const [sources, setSources] = useState<GenerationSource[]>([newSource()]);
+  const [audience, setAudience] = useState("");
+  const [learningGoal, setLearningGoal] = useState("");
+  const [lessonCount, setLessonCount] = useState(5);
   const [pending, setPending] = useState<PendingLesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -66,7 +73,7 @@ export default function GenerationPage() {
       const response = await fetch("/api/generate/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceType, source, content: sourceContent }),
+        body: JSON.stringify({ sources: sources.map(({ type, reference, content }) => ({ type, reference, content })), audience, learningGoal, lessonCount }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generation failed");
@@ -75,8 +82,7 @@ export default function GenerationPage() {
         text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} matching lesson(s) skipped` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
         kind: warnings.length ? "warning" : "success",
       });
-      setSource("");
-      setSourceContent("");
+      setSources([newSource()]);
       await loadPending();
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Generation failed", kind: "error" });
@@ -102,6 +108,10 @@ export default function GenerationPage() {
     }
   }
 
+  function updateSource(id: string, updates: Partial<GenerationSource>) {
+    setSources((items) => items.map((item) => item.id === id ? { ...item, ...updates } : item));
+  }
+
   return (
     <main className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
@@ -119,15 +129,32 @@ export default function GenerationPage() {
 
         <form onSubmit={generate} className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-8">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">Generate a mini-course</h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">The active LLM creates a category, visual guides, lessons, and quizzes. Generated lessons enter the review queue as drafts.</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
-            <select aria-label="Source type" value={sourceType} onChange={(event) => setSourceType(event.target.value as typeof sourceType)} className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white">
-              <option value="book">Book</option><option value="website">Website URL</option><option value="article">Article text</option><option value="idea">Idea or topic</option>
-            </select>
-            <input type="text" required value={source} onChange={(event) => setSource(event.target.value)} placeholder={sourceType === "book" ? "e.g. The 7 Habits of Highly Effective People" : sourceType === "website" ? "https://example.com/article" : sourceType === "article" ? "Article title or source name" : "e.g. Building better habits"} className="min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />
+          <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">Combine up to five sources into one course. The active LLM creates visual guides and quizzes; every generated lesson enters the review queue as a draft.</p>
+          <div className="mt-5 space-y-4">
+            {sources.map((item, index) => (
+              <div key={item.id} className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-gray-800 dark:text-slate-100">Source {index + 1}</h3>{sources.length > 1 && <button type="button" onClick={() => setSources((items) => items.filter((sourceItem) => sourceItem.id !== item.id))} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-red-50 hover:text-red-700 dark:text-slate-400 dark:hover:bg-red-300/10 dark:hover:text-red-200"><X className="h-3.5 w-3.5" />Remove</button>}</div>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
+                  <select aria-label={`Source ${index + 1} type`} value={item.type} onChange={(event) => updateSource(item.id, { type: event.target.value as SourceType })} className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-slate-800 dark:text-white">
+                    <option value="book">Book</option><option value="website">Website URL</option><option value="article">Article text</option><option value="idea">Idea or topic</option>
+                  </select>
+                  <input type={item.type === "website" ? "url" : "text"} required value={item.reference} onChange={(event) => updateSource(item.id, { reference: event.target.value })} placeholder={item.type === "book" ? "e.g. The 7 Habits of Highly Effective People" : item.type === "website" ? "https://example.com/article" : item.type === "article" ? "Article title or source name" : "e.g. Building better habits"} className="min-w-0 rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-slate-800 dark:text-white" />
+                </div>
+                {(item.type === "article" || item.type === "idea" || item.type === "book") && <textarea required={item.type === "article"} value={item.content} onChange={(event) => updateSource(item.id, { content: event.target.value })} rows={4} maxLength={20000} placeholder={item.type === "article" ? "Paste the article text here (at least 200 characters)…" : item.type === "book" ? "Optional: add your notes, chapter headings, or key points to improve coverage…" : "Add context, your own notes, or the perspective you want covered…"} className="mt-3 w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-slate-800 dark:text-white" />}
+                <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">{item.type === "website" ? "Fetches public HTTPS article text. If the site blocks access, add it as an Article and paste its text." : item.type === "article" ? "Paste at least 200 characters. The source name is shown on lessons." : item.type === "idea" ? "Add optional context; the idea itself is the source." : "For broader coverage, add your own notes or key points. A title alone can only produce a best-effort summary of the model’s known ideas."}</p>
+              </div>
+            ))}
+            <button type="button" disabled={sources.length >= 5} onClick={() => setSources((items) => [...items, newSource()])} className="inline-flex items-center gap-2 rounded-xl border border-dashed border-teal-400 px-4 py-2.5 text-sm font-bold text-teal-800 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-teal-300/30 dark:text-teal-200 dark:hover:bg-teal-300/10"><Plus className="h-4 w-4" />Add another source <span className="font-medium opacity-70">({sources.length}/5)</span></button>
           </div>
-          {(sourceType === "article" || sourceType === "idea") && <textarea required value={sourceContent} onChange={(event) => setSourceContent(event.target.value)} rows={5} maxLength={20000} placeholder={sourceType === "article" ? "Paste the article text here (at least 200 characters)…" : "Describe the idea, audience, and what you want learners to take away…"} className="mt-3 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />}
-          <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">{sourceType === "website" ? "MindVault fetches public HTTPS article pages. Some sites block automated access; paste the article text instead if extraction fails." : sourceType === "article" ? "Article text is used as source material and attributed by the source name above." : sourceType === "idea" ? "The idea and optional context are used as the course brief." : "Lessons are attributed to the book title you provide."}</p>
+          <div className="mt-6 rounded-2xl bg-teal-50/70 p-4 dark:bg-teal-300/[0.06]">
+            <h3 className="font-bold text-gray-900 dark:text-white">Course brief <span className="text-xs font-medium text-gray-500 dark:text-slate-400">optional</span></h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-gray-600 dark:text-slate-300">Audience<input value={audience} onChange={(event) => setAudience(event.target.value)} maxLength={300} placeholder="e.g. first-time managers" className="mt-1.5 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-teal-500 dark:border-white/10 dark:bg-slate-800 dark:text-white" /></label>
+              <label className="text-xs font-semibold text-gray-600 dark:text-slate-300">Number of lessons<select value={lessonCount} onChange={(event) => setLessonCount(Number(event.target.value))} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-teal-500 dark:border-white/10 dark:bg-slate-800 dark:text-white">{Array.from({ length: 10 }, (_, index) => index + 3).map((count) => <option key={count} value={count}>{count} lessons</option>)}</select></label>
+              <label className="text-xs font-semibold text-gray-600 dark:text-slate-300 sm:col-span-2">Learning goal<textarea value={learningGoal} onChange={(event) => setLearningGoal(event.target.value)} maxLength={1000} rows={2} placeholder="What should learners understand or be able to do?" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-teal-500 dark:border-white/10 dark:bg-slate-800 dark:text-white" /></label>
+            </div>
+            <p className="mt-3 text-xs text-gray-500 dark:text-slate-400">The LLM will find shared principles, note meaningful differences, and attach source labels to each lesson. Total pasted text across sources is limited to 40,000 characters.</p>
+          </div>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <button type="submit" disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><Sparkles className="h-4 w-4" />{generating ? "Generating…" : "Generate course"}</button>
           </div>
