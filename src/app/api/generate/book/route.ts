@@ -5,6 +5,8 @@ import prisma from "@/lib/prisma";
 import { callActiveLLM, resolveLLMConfig } from "@/lib/llm";
 import { jsonrepair } from "jsonrepair";
 import { builtinIllustration, isSafeSvg } from "@/lib/presentation";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 
 type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
 type GeneratedLesson = {
@@ -35,7 +37,7 @@ const COLORS = ["indigo", "purple", "emerald", "rose", "blue", "amber"];
 export const maxDuration = 300;
 
 const systemPrompt = `You are a microlearning content author for an app called MindVault.
-Given a book title, create a short course based on the book's key ideas.
+Given a source and, when available, its supplied article text, create a short course based on its key ideas. For a URL source, use only the supplied extracted page text; do not claim access to anything not included.
 Respond with ONLY a JSON object, no prose, in this exact shape:
 {
   "category": { "name": "Short category name for the book's topic", "slug": "kebab-case-slug" },
@@ -43,7 +45,7 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
     {
       "title": "Lesson title",
       "description": "One sentence summary",
-      "source": "The exact book title supplied by the user",
+      "source": "The exact source label supplied by the user",
       "estimatedMinutes": 3,
       "paragraphs": ["Short, clear paragraph", "Another paragraph"],
       "quiz": [
@@ -54,7 +56,7 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
   ]
 }
 Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.
-Include "source" for every lesson and use the exact book title from the user prompt. Do not invent chapter names, page numbers, authors, or other citation details that were not supplied.
+Include "source" for every lesson and use the exact source label supplied by the user. Do not invent chapter names, page numbers, authors, URLs, or other citation details that were not supplied. For idea prompts, identify the prompt as the source.
 Every lesson MUST include a topic-specific visual. Choose the best format for that lesson: use a flowchart or workflow for steps and decisions, a cycle for repeating processes, a comparison for related concepts, a timeline for sequences over time, a chart for data, or a labeled illustration for objects and systems. Make the visual teach the actual lesson idea; do not use a generic decorative icon. Use clear arrows and concise labels where they explain relationships. "svg" must be one self-contained SVG with viewBox 0 0 320 180, bold vibrant fills, at most 6 short text labels of 3 words or fewer, no scripts, no external images, and under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
 
 function slugify(value: string): string {
@@ -62,6 +64,62 @@ function slugify(value: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function isPrivateAddress(address: string): boolean {
+  if (isIP(address) === 4) {
+    const [a, b] = address.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+  }
+  const normalized = address.toLowerCase();
+  return normalized === "::1" || normalized === "::" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:") || normalized.startsWith("::ffff:127.") || normalized.startsWith("::ffff:10.") || normalized.startsWith("::ffff:192.168.");
+}
+
+async function validatePublicUrl(value: string): Promise<URL> {
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error("Enter a valid public website URL."); }
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Website sources must use a public HTTPS URL.");
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) throw new Error("Private or local website addresses cannot be used.");
+  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) throw new Error("Private or local website addresses cannot be used.");
+  return url;
+}
+
+async function readWebsiteText(inputUrl: string): Promise<string> {
+  let url = await validatePublicUrl(inputUrl);
+  let response: Response | undefined;
+  for (let redirects = 0; redirects <= 3; redirects++) {
+    response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { Accept: "text/html" } });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    if (!location || redirects === 3) throw new Error("The website redirected too many times.");
+    url = await validatePublicUrl(new URL(location, url).toString());
+  }
+  if (!response?.ok) throw new Error(`Could not fetch website (HTTP ${response?.status ?? "unknown"}).`);
+  if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) throw new Error("That URL did not return an HTML article page.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("The website returned an empty page.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 500_000) { await reader.cancel(); throw new Error("The webpage is too large to process (limit: 500 KB)."); }
+    chunks.push(value);
+  }
+  const html = new TextDecoder().decode(Buffer.concat(chunks));
+  const text = html
+    .replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(br|\/p|\/div|\/article|\/h[1-6]|\/li)>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;|&#34;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/[ \t]+/g, " ").replace(/\n\s*/g, "\n").trim().slice(0, 20_000);
+  if (text.length < 300) throw new Error("Could not extract enough article text from that page. Paste the article text using the Article source option instead.");
+  return text;
 }
 
 function isValidQuiz(q: GeneratedQuiz): boolean {
