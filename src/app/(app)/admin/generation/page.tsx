@@ -74,7 +74,7 @@ export default function GenerationPage() {
   const [sources, setSources] = useState<GenerationSource[]>([newSource()]);
   const [audience, setAudience] = useState("");
   const [learningGoal, setLearningGoal] = useState("");
-  const [lessonCount, setLessonCount] = useState(5);
+  const [lessonCount, setLessonCount] = useState(10);
   const [pending, setPending] = useState<PendingLesson[]>([]);
   const [submissions, setSubmissions] = useState<LearnerSubmission[]>([]);
   const [categories, setCategories] = useState<ReviewCategory[]>([]);
