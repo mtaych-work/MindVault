@@ -3,6 +3,7 @@ import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { callActiveLLM } from "@/lib/llm";
+import { jsonrepair } from "jsonrepair";
 
 type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
 type GeneratedLesson = {
@@ -66,12 +67,14 @@ function parseJsonLoose(text: string): GeneratedBook {
   const raw = text.slice(start, end + 1);
   try {
     return JSON.parse(raw) as GeneratedBook;
-  } catch {
-    // Common LLM mistakes: raw line breaks inside strings and trailing commas.
-    const repaired = raw
-      .replace(/[\r\n\t]+/g, " ")
-      .replace(/,\s*([}\]])/g, "$1");
-    return JSON.parse(repaired) as GeneratedBook;
+  } catch (error) {
+    try {
+      // Fixes LLM mistakes such as missing commas, unescaped quotes, and trailing commas.
+      return JSON.parse(jsonrepair(raw)) as GeneratedBook;
+    } catch {
+      console.error("Unparseable LLM JSON:", raw.slice(0, 3000));
+      throw error;
+    }
   }
 }
 
