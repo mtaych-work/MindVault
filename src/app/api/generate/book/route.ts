@@ -85,10 +85,18 @@ function parseBook(text: string): GeneratedBook {
     throw new Error("The LLM response is missing a category or lessons.");
   }
 
+  // The model does not always follow the schema, so check each field's type before using it.
   const lessons = data.lessons
-    .filter((l) => l.title && Array.isArray(l.paragraphs) && l.paragraphs.length > 0)
-    .slice(0, MAX_LESSONS)
-    .map((l) => ({ ...l, quiz: (l.quiz ?? []).filter(isValidQuiz) }));
+    .filter((l) => l && typeof l.title === "string" && l.title.trim() !== "")
+    .map((l) => ({
+      ...l,
+      paragraphs: Array.isArray(l.paragraphs)
+        ? l.paragraphs.filter((p): p is string => typeof p === "string" && p.trim() !== "")
+        : [],
+      quiz: Array.isArray(l.quiz) ? l.quiz.filter((q) => q && isValidQuiz(q)) : [],
+    }))
+    .filter((l) => l.paragraphs.length > 0)
+    .slice(0, MAX_LESSONS);
   if (lessons.length === 0) {
     throw new Error("The LLM response contained no usable lessons.");
   }
