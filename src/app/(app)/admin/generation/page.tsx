@@ -27,7 +27,9 @@ function formatQuiz(content: string): string {
 }
 
 export default function GenerationPage() {
-  const [bookTitle, setBookTitle] = useState("");
+  const [sourceType, setSourceType] = useState<"book" | "website" | "article" | "idea">("book");
+  const [source, setSource] = useState("");
+  const [sourceContent, setSourceContent] = useState("");
   const [pending, setPending] = useState<PendingLesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -64,7 +66,7 @@ export default function GenerationPage() {
       const response = await fetch("/api/generate/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookTitle }),
+        body: JSON.stringify({ sourceType, source, content: sourceContent }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generation failed");
@@ -73,7 +75,8 @@ export default function GenerationPage() {
         text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} matching lesson(s) skipped` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
         kind: warnings.length ? "warning" : "success",
       });
-      setBookTitle("");
+      setSource("");
+      setSourceContent("");
       await loadPending();
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Generation failed", kind: "error" });
@@ -110,15 +113,22 @@ export default function GenerationPage() {
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">Create · Review · Publish</p><h1 className="mt-1 text-3xl font-black tracking-tight text-gray-900 dark:text-white">Content Generation</h1><p className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-slate-300">Generate a course from a book title. New lessons stay unpublished until an admin reviews and approves them.</p></div>
+          <div><p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">Create · Review · Publish</p><h1 className="mt-1 text-3xl font-black tracking-tight text-gray-900 dark:text-white">Content Generation</h1><p className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-slate-300">Create courses from books, webpages, article text, or your own ideas. New lessons stay unpublished until an admin reviews and approves them.</p></div>
           <div className="rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-semibold text-violet-800 dark:border-violet-300/15 dark:bg-violet-300/10 dark:text-violet-200"><Sparkles className="mr-2 inline h-4 w-4" />{pending.length} awaiting review</div>
         </div>
 
         <form onSubmit={generate} className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-8">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Generate lessons from a book</h2>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">Generate a mini-course</h2>
           <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">The active LLM creates a category, visual guides, lessons, and quizzes. Generated lessons enter the review queue as drafts.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
+            <select aria-label="Source type" value={sourceType} onChange={(event) => setSourceType(event.target.value as typeof sourceType)} className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white">
+              <option value="book">Book</option><option value="website">Website URL</option><option value="article">Article text</option><option value="idea">Idea or topic</option>
+            </select>
+            <input type="text" required value={source} onChange={(event) => setSource(event.target.value)} placeholder={sourceType === "book" ? "e.g. The 7 Habits of Highly Effective People" : sourceType === "website" ? "https://example.com/article" : sourceType === "article" ? "Article title or source name" : "e.g. Building better habits"} className="min-w-0 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />
+          </div>
+          {(sourceType === "article" || sourceType === "idea") && <textarea required value={sourceContent} onChange={(event) => setSourceContent(event.target.value)} rows={5} maxLength={20000} placeholder={sourceType === "article" ? "Paste the article text here (at least 200 characters)…" : "Describe the idea, audience, and what you want learners to take away…"} className="mt-3 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />}
+          <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">{sourceType === "website" ? "MindVault fetches public HTTPS article pages. Some sites block automated access; paste the article text instead if extraction fails." : sourceType === "article" ? "Article text is used as source material and attributed by the source name above." : sourceType === "idea" ? "The idea and optional context are used as the course brief." : "Lessons are attributed to the book title you provide."}</p>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <input type="text" required value={bookTitle} onChange={(event) => setBookTitle(event.target.value)} placeholder="e.g. The 7 Habits of Highly Effective People" className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" />
             <button type="submit" disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><Sparkles className="h-4 w-4" />{generating ? "Generating…" : "Generate course"}</button>
           </div>
           {generating && <div className="mt-4" role="status" aria-live="polite"><div role="progressbar" aria-label="Course generation" aria-valuetext="Generation in progress" className="relative h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-300/10"><div aria-hidden="true" className="progress-indeterminate rounded-full bg-teal-600 dark:bg-teal-300" /></div><p className="mt-2 flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-teal-700 dark:text-teal-300" />Still generating your course… {elapsed}s elapsed. Keep this page open.</p></div>}

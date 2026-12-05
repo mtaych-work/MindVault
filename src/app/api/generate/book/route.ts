@@ -72,7 +72,7 @@ function isPrivateAddress(address: string): boolean {
     return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
   }
   const normalized = address.toLowerCase();
-  return normalized === "::1" || normalized === "::" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:") || normalized.startsWith("::ffff:127.") || normalized.startsWith("::ffff:10.") || normalized.startsWith("::ffff:192.168.");
+  return normalized === "::1" || normalized === "::" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:") || normalized.startsWith("::ffff:0.") || normalized.startsWith("::ffff:10.") || normalized.startsWith("::ffff:100.") || normalized.startsWith("::ffff:127.") || normalized.startsWith("::ffff:169.254.") || normalized.startsWith("::ffff:172.") || normalized.startsWith("::ffff:192.168.");
 }
 
 async function validatePublicUrl(value: string): Promise<URL> {
@@ -81,7 +81,9 @@ async function validatePublicUrl(value: string): Promise<URL> {
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("Website sources must use a public HTTPS URL.");
   const host = url.hostname.toLowerCase();
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) throw new Error("Private or local website addresses cannot be used.");
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  const literalHost = host.replace(/^\[|\]$/g, "");
+  if (isIP(literalHost)) throw new Error("Use a public website domain instead of an IP address.");
+  const addresses = await lookup(host, { all: true });
   if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) throw new Error("Private or local website addresses cannot be used.");
   return url;
 }
@@ -258,7 +260,7 @@ export async function POST(req: Request) {
     if (!sourceInput) return NextResponse.json({ error: "A source title, URL, or idea is required." }, { status: 400 });
     if (sourceInput.length > 500 || suppliedText.length > 20_000) return NextResponse.json({ error: "Source title must be under 500 characters and article text under 20,000 characters." }, { status: 400 });
 
-    let sourceLabel = `${sourceType === "website" ? "Website" : sourceType === "article" ? "Article" : sourceType === "idea" ? "Idea" : "Book"}: ${sourceInput}`;
+    const sourceLabel = `${sourceType === "website" ? "Website" : sourceType === "article" ? "Article" : sourceType === "idea" ? "Idea" : "Book"}: ${sourceInput}`;
     let sourceText = suppliedText;
     if (sourceType === "website") {
       sourceText = await readWebsiteText(sourceInput);
