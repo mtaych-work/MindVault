@@ -26,6 +26,8 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 2. Push the schema and seed starter content: `npm run db:push` then `npm run db:seed`.
 3. Register a user at `/register`, then promote it: `npm run db:make-admin -- you@example.com`.
 4. Sign out and back in. The **Admin** link appears in the dashboard nav, leading to `/admin` for content and LLM configuration.
+5. Configure the AI provider at `/admin/llm-config`. Choose **Local** (Ollama / LM Studio) or **NVIDIA NIM**, click **Test connection** to load the model list, and save. The API key is encrypted before it is stored. For NIM you can instead set `NVIDIA_API_KEY` on the server, which is used when no key is saved.
+6. If you are upgrading an existing database, run `npm run db:push` again to add the `reviewModel` column.
 
 ## Learn More
 

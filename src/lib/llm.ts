@@ -1,0 +1,150 @@
+import prisma from "@/lib/prisma";
+import { decrypt, encrypt } from "@/lib/encryption";
+import { PROVIDER_PRESETS, isProviderId, type LLMSettings, type ProviderId } from "@/lib/llm-providers";
+
+const REQUEST_TIMEOUT_MS = 60_000;
+
+export interface LLMConfig {
+  provider: ProviderId;
+  baseUrl: string;
+  model: string;
+  reviewModel: string;
+  apiKey: string;
+}
+
+export interface LLMSettingsInput {
+  provider: ProviderId;
+  baseUrl: string;
+  model: string;
+  reviewModel?: string;
+  /** Omit or leave empty to keep the stored key. */
+  apiKey?: string;
+}
+
+// Accepts a base URL, and also strips a full /chat/completions URL saved by an earlier version.
+function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+}
+
+/** Stored key wins; otherwise NVIDIA NIM falls back to the NVIDIA_API_KEY environment variable. */
+export async function resolveLLMConfig(): Promise<LLMConfig> {
+  const row = await prisma.lLMConfig.findFirst({ where: { isActive: true } });
+  const provider: ProviderId = row && isProviderId(row.provider) ? row.provider : "local";
+  const preset = PROVIDER_PRESETS[provider];
+
+  let apiKey = "";
+  if (row?.apiKeyEncrypted) {
+    try {
+      apiKey = decrypt(row.apiKeyEncrypted, row.apiKeyIv);
+    } catch {
+      throw new Error("The saved API key could not be decrypted. Re-enter it on the LLM Configuration page.");
+    }
+  }
+  if (!apiKey && provider === "nim") {
+    apiKey = process.env.NVIDIA_API_KEY ?? "";
+  }
+
+  return {
+    provider,
+    baseUrl: normalizeBaseUrl(row?.endpoint || preset.baseUrl),
+    model: row?.model || preset.model,
+    reviewModel: row?.reviewModel ?? "",
+    apiKey,
+  };
+}
+
+export async function getLLMSettings(): Promise<LLMSettings> {
+  const config = await resolveLLMConfig();
+  return {
+    provider: config.provider,
+    baseUrl: config.baseUrl,
+    model: config.model,
+    reviewModel: config.reviewModel,
+    apiKeySet: config.apiKey.length > 0,
+  };
+}
+
+export async function saveLLMSettings(input: LLMSettingsInput): Promise<LLMSettings> {
+  const existing = await prisma.lLMConfig.findFirst({ where: { isActive: true } });
+  const keyData = input.apiKey?.trim() ? encrypt(input.apiKey.trim()) : null;
+  const data = {
+    provider: input.provider,
+    endpoint: normalizeBaseUrl(input.baseUrl),
+    model: input.model.trim(),
+    reviewModel: input.reviewModel?.trim() ?? existing?.reviewModel ?? "",
+  };
+
+  if (existing) {
+    await prisma.lLMConfig.update({
+      where: { id: existing.id },
+      data: {
+        ...data,
+        ...(keyData ? { apiKeyEncrypted: keyData.encrypted, apiKeyIv: keyData.iv } : {}),
+      },
+    });
+  } else {
+    await prisma.lLMConfig.create({
+      data: {
+        ...data,
+        apiKeyEncrypted: keyData?.encrypted ?? "",
+        apiKeyIv: keyData?.iv ?? "",
+      },
+    });
+  }
+  return getLLMSettings();
+}
+
+/** Lists model ids from the provider. Draft URL/key from the form override the saved values when given. */
+export async function listLLMModels(draft: { baseUrl?: string; apiKey?: string } = {}): Promise<string[]> {
+  const saved = await resolveLLMConfig();
+  const baseUrl = normalizeBaseUrl(draft.baseUrl || saved.baseUrl);
+  const apiKey = draft.apiKey?.trim() || saved.apiKey;
+
+  const res = await fetch(`${baseUrl}/models`, {
+    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`Provider returned ${res.status} ${res.statusText}`);
+  }
+  const data = await res.json();
+  const ids: string[] = (data.data ?? []).map((m: { id?: unknown }) => String(m.id ?? "")).filter(Boolean);
+  return ids.sort((a, b) => a.localeCompare(b));
+}
+
+/** Sends a system and user prompt to the configured provider and returns the text of the first choice. */
+export async function callActiveLLM(
+  systemPrompt: string,
+  userPrompt: string,
+  maxTokens = 4000
+): Promise<string> {
+  const config = await resolveLLMConfig();
+  if (config.provider === "nim" && !config.apiKey) {
+    throw new Error("No NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.");
+  }
+
+  const res = await fetch(`${config.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
+      max_tokens: maxTokens,
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    throw new Error(`LLM request failed: ${res.status} ${res.statusText}`);
+  }
+
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || "";
+}

@@ -1,0 +1,166 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { callActiveLLM } from "@/lib/llm";
+
+type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
+type GeneratedLesson = {
+  title: string;
+  description?: string;
+  estimatedMinutes?: number;
+  paragraphs: string[];
+  quiz?: GeneratedQuiz[];
+};
+type GeneratedBook = {
+  category: { name: string; slug?: string };
+  lessons: GeneratedLesson[];
+};
+
+const MAX_LESSONS = 8;
+const COLORS = ["indigo", "purple", "emerald", "rose", "blue", "amber"];
+
+const systemPrompt = `You are a microlearning content author for an app called MindVault.
+Given a book title, create a short course based on the book's key ideas.
+Respond with ONLY a JSON object, no prose, in this exact shape:
+{
+  "category": { "name": "Short category name for the book's topic", "slug": "kebab-case-slug" },
+  "lessons": [
+    {
+      "title": "Lesson title",
+      "description": "One sentence summary",
+      "estimatedMinutes": 3,
+      "paragraphs": ["Short, clear paragraph", "Another paragraph"],
+      "quiz": [
+        { "question": "Question text", "options": ["A", "B", "C", "D"], "correctAnswer": 0 }
+      ]
+    }
+  ]
+}
+Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.`;
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function isValidQuiz(q: GeneratedQuiz): boolean {
+  return (
+    typeof q.question === "string" &&
+    Array.isArray(q.options) &&
+    q.options.length >= 2 &&
+    typeof q.correctAnswer === "number" &&
+    q.correctAnswer >= 0 &&
+    q.correctAnswer < q.options.length
+  );
+}
+
+function parseBook(text: string): GeneratedBook {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end === -1) {
+    throw new Error("The LLM did not return JSON.");
+  }
+  const data = JSON.parse(text.slice(start, end + 1)) as GeneratedBook;
+
+  if (!data.category?.name || !Array.isArray(data.lessons)) {
+    throw new Error("The LLM response is missing a category or lessons.");
+  }
+
+  const lessons = data.lessons
+    .filter((l) => l.title && Array.isArray(l.paragraphs) && l.paragraphs.length > 0)
+    .slice(0, MAX_LESSONS)
+    .map((l) => ({ ...l, quiz: (l.quiz ?? []).filter(isValidQuiz) }));
+  if (lessons.length === 0) {
+    throw new Error("The LLM response contained no usable lessons.");
+  }
+
+  return { category: data.category, lessons };
+}
+
+export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { bookTitle } = await req.json();
+    if (!bookTitle || typeof bookTitle !== "string") {
+      return NextResponse.json({ error: "Book title is required" }, { status: 400 });
+    }
+
+    const text = await callActiveLLM(systemPrompt, `Book title: ${bookTitle.trim()}`);
+    const book = parseBook(text);
+
+    const categoryName = book.category.name.trim();
+    // Same find-or-create rules as prisma/seed.ts: categories by name, lessons by title.
+    let category = await prisma.category.findFirst({ where: { name: categoryName } });
+    if (!category) {
+      const count = await prisma.category.count();
+      category = await prisma.category.create({
+        data: {
+          name: categoryName,
+          slug: slugify(book.category.slug || categoryName),
+          color: COLORS[count % COLORS.length],
+          order: count + 1,
+        },
+      });
+    }
+
+    let created = 0;
+    let skipped = 0;
+    for (let index = 0; index < book.lessons.length; index++) {
+      const item = book.lessons[index];
+      const existing = await prisma.lesson.findFirst({ where: { title: item.title } });
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+
+      const quizzes = item.quiz ?? [];
+      await prisma.lesson.create({
+        data: {
+          title: item.title,
+          slug: slugify(item.title),
+          description: item.description || null,
+          categoryId: category.id,
+          estimatedMinutes: item.estimatedMinutes || 3,
+          order: index + 1,
+          isPublished: true,
+          contents: {
+            create: [
+              ...item.paragraphs.map((p, i) => ({
+                type: "text",
+                content: p,
+                order: i + 1,
+              })),
+              ...quizzes.map((q, i) => ({
+                type: "quiz",
+                content: JSON.stringify({
+                  question: q.question,
+                  options: q.options,
+                  correctAnswer: q.correctAnswer,
+                }),
+                order: item.paragraphs.length + i + 1,
+              })),
+            ],
+          },
+        },
+      });
+      created += 1;
+    }
+
+    return NextResponse.json({
+      category: { id: category.id, name: category.name },
+      created,
+      skipped,
+    });
+  } catch (error) {
+    console.error("Generate book error:", error);
+    const message = error instanceof Error ? error.message : "Failed to generate content";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

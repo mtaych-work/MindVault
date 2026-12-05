@@ -22,9 +22,10 @@ model User {
 
 model LLMConfig {
   id             String   @id @default(cuid())
-  provider       String   // CLOUD | LOCAL
-  endpoint       String?
+  provider       String   // local | nim
+  endpoint       String?  // base URL, e.g. https://integrate.api.nvidia.com/v1
   model          String
+  reviewModel    String   @default("")
   apiKeyEncrypted String  @default("")
   apiKeyIv       String   @default("")
   isActive       Boolean  @default(true)

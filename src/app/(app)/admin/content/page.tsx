@@ -24,6 +24,9 @@ export default function ContentPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formType, setFormType] = useState<"category" | "lesson">("category");
   const [formData, setFormData] = useState<FormData>({});
+  const [bookTitle, setBookTitle] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [genMessage, setGenMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -91,6 +94,36 @@ export default function ContentPage() {
     });
   }
 
+  async function handleGenerate(e: React.FormEvent) {
+    e.preventDefault();
+    setGenerating(true);
+    setGenMessage(null);
+    try {
+      const res = await fetch("/api/generate/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookTitle }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setGenMessage({ text: data.error || "Generation failed", type: "error" });
+        return;
+      }
+      setGenMessage({
+        text: `Added ${data.created} lesson(s) to "${data.category.name}"${
+          data.skipped ? `; ${data.skipped} already existed` : ""
+        }.`,
+        type: "success",
+      });
+      setBookTitle("");
+      loadData();
+    } catch {
+      setGenMessage({ text: "An unexpected error occurred", type: "error" });
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -141,6 +174,43 @@ export default function ContentPage() {
             <span>Add {activeTab === "categories" ? "Category" : "Lesson"}</span>
           </button>
         </div>
+
+        <form
+          onSubmit={handleGenerate}
+          className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6"
+        >
+          <h2 className="text-lg font-semibold text-gray-900">Generate from a book title</h2>
+          <p className="text-sm text-gray-600 mt-1 mb-4">
+            The active LLM creates a category, lessons, and quizzes. Existing lessons with the same title are skipped.
+          </p>
+          <div className="flex gap-3">
+            <input
+              type="text"
+              required
+              value={bookTitle}
+              onChange={(e) => setBookTitle(e.target.value)}
+              placeholder="e.g. Atomic Habits"
+              className="flex-1 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+            />
+            <button
+              type="submit"
+              disabled={generating}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {generating ? "Generating..." : "Generate"}
+            </button>
+          </div>
+          {genMessage && (
+            <p
+              className={cn(
+                "mt-3 text-sm",
+                genMessage.type === "success" ? "text-green-700" : "text-red-600"
+              )}
+            >
+              {genMessage.text}
+            </p>
+          )}
+        </form>
 
         <div className="flex gap-4 mb-6">
           <button

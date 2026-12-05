@@ -1,83 +1,110 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Save } from "lucide-react";
+import { Save, Plug } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import type { LLMSettings, ProviderId, ProviderPreset } from "@/lib/llm-providers";
+
+type Message = { text: string; type: "success" | "error" };
 
 export default function LLMConfigPage() {
-  const [config, setConfig] = useState<{
-    provider: string;
-    endpoint: string | null;
-    model: string;
-    hasApiKey: boolean;
-    updatedAt: string;
-  } | null>(null);
-  const [form, setForm] = useState({
-    provider: "",
-    endpoint: "",
-    model: "",
-    apiKey: "",
-  });
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "info" });
   const router = useRouter();
+  const [presets, setPresets] = useState<Record<ProviderId, ProviderPreset> | null>(null);
+  const [settings, setSettings] = useState<LLMSettings | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const [models, setModels] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState("");
+  const [message, setMessage] = useState<Message | null>(null);
 
   useEffect(() => {
-    fetchConfig();
+    load();
   }, []);
 
-  async function fetchConfig() {
+  async function load() {
     try {
       const res = await fetch("/api/llm-config");
       const data = await res.json();
-      if (data.config) {
-        setConfig(data.config);
-        setForm((prev) => ({
-          ...prev,
-          provider: data.config.provider || "",
-          endpoint: data.config.endpoint || "",
-          model: data.config.model || "",
-        }));
+      if (!res.ok) throw new Error(data.error || "Failed to load settings");
+      setSettings(data.settings);
+      setPresets(data.presets);
+      // A saved NIM key means the model list can load straight away.
+      if (data.settings.provider === "nim" && data.settings.apiKeySet) {
+        testConnection(data.settings.baseUrl, undefined, true);
       }
-    } catch (error) {
-      console.error("Failed to fetch config:", error);
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : "Failed to load settings", type: "error" });
     }
   }
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setMessage({ text: "", type: "info" });
+  // Switching provider fills in that provider's default URL and model; both stay editable.
+  function changeProvider(provider: ProviderId) {
+    if (!settings || !presets) return;
+    setSettings({ ...settings, provider, baseUrl: presets[provider].baseUrl, model: presets[provider].model });
+    setModels(null);
+    setMessage(null);
+  }
 
+  async function run(label: string, action: () => Promise<string | void>) {
+    setBusy(true);
+    setBusyLabel(label);
+    setMessage(null);
     try {
+      const result = await action();
+      if (result) setMessage({ text: result, type: "success" });
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : "Something went wrong", type: "error" });
+    } finally {
+      setBusy(false);
+      setBusyLabel("");
+    }
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (!settings) return;
+    run("Saving settings…", async () => {
       const res = await fetch("/api/llm-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider: form.provider,
-          endpoint: form.endpoint || undefined,
-          model: form.model,
-          apiKey: form.apiKey || undefined,
+          provider: settings.provider,
+          baseUrl: settings.baseUrl,
+          model: settings.model,
+          reviewModel: settings.reviewModel,
+          apiKey: apiKey || undefined,
         }),
       });
-
       const data = await res.json();
-
-      if (!res.ok) {
-        setMessage({ text: data.error || "Failed to save", type: "error" });
-        setSaving(false);
-        return;
-      }
-
-      setConfig(data.config);
-      setMessage({ text: "Configuration saved successfully", type: "success" });
-    } catch {
-      setMessage({ text: "An unexpected error occurred", type: "error" });
-    } finally {
-      setSaving(false);
-    }
+      if (!res.ok) throw new Error(data.error || "Failed to save");
+      setSettings(data.settings);
+      setApiKey("");
+      return "Settings saved.";
+    });
   }
+
+  // Uses the URL and key currently typed in the form, so the list loads before saving.
+  function testConnection(baseUrl: string, draftKey?: string, quiet = false) {
+    run("Contacting the provider and loading its model list…", async () => {
+      const res = await fetch("/api/llm-config/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseUrl, apiKey: draftKey || undefined }),
+      });
+      const result = await res.json();
+      if (!result.ok || !result.models) throw new Error(result.error ?? "Connection failed");
+      const list: string[] = result.models;
+      setModels(list);
+      setSettings((prev) =>
+        prev && !list.includes(prev.model) ? { ...prev, model: list[0] ?? prev.model } : prev
+      );
+      return quiet ? undefined : `Connected. ${list.length} model(s) available.`;
+    });
+  }
+
+  const inputClass =
+    "w-full pl-4 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -103,147 +130,136 @@ export default function LLMConfigPage() {
 
       <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">AI Assistant Configuration</h1>
+          <h1 className="text-3xl font-bold text-gray-900">AI Provider</h1>
           <p className="text-gray-600 mt-1">
-            Configure the LLM provider for content generation
+            Use a local OpenAI-compatible server, or NVIDIA NIM with your API key. Both use the same chat API.
           </p>
         </div>
 
-        {message.text && (
-          <div className={cn(
-            "rounded-xl p-4 mb-6 text-sm font-medium",
-            message.type === "success"
-              ? "bg-green-50 border border-green-100 text-green-700"
-              : "bg-red-50 border border-red-100 text-red-700"
-          )}>
+        {message && (
+          <div
+            className={cn(
+              "rounded-xl p-4 mb-6 text-sm font-medium",
+              message.type === "success"
+                ? "bg-green-50 border border-green-100 text-green-700"
+                : "bg-red-50 border border-red-100 text-red-700"
+            )}
+          >
             {message.text}
           </div>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-          <form onSubmit={handleSave} className="space-y-6">
+        {!settings || !presets ? (
+          <p className="text-gray-500">Loading…</p>
+        ) : (
+          <form onSubmit={save} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 space-y-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                LLM Provider
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Provider</label>
               <select
-                value={form.provider}
-                onChange={(e) => setForm({ ...form, provider: e.target.value })}
-                className="w-full pl-4 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                value={settings.provider}
+                onChange={(e) => changeProvider(e.target.value as ProviderId)}
+                className={inputClass}
               >
-                <option value="">Select a provider</option>
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="ollama">Ollama (Local)</option>
-                <option value="lmstudio">LM Studio (Local)</option>
-                <option value="custom">Custom Endpoint</option>
+                {(Object.keys(presets) as ProviderId[]).map((id) => (
+                  <option key={id} value={id}>
+                    {presets[id].label}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Model Name
-              </label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Base URL</label>
               <input
-                type="text"
-                value={form.model}
-                onChange={(e) => setForm({ ...form, model: e.target.value })}
-                placeholder="e.g. gpt-4o-mini, llama3.2"
-                className="w-full pl-4 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                type="url"
+                value={settings.baseUrl}
+                onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })}
+                required
+                className={inputClass}
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                API Endpoint (optional)
-              </label>
-              <input
-                type="text"
-                value={form.endpoint}
-                onChange={(e) => setForm({ ...form, endpoint: e.target.value })}
-                placeholder="https://api.openai.com/v1"
-                className="w-full pl-4 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Leave blank to use the provider&apos;s default endpoint
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                API Key
-              </label>
-              <div className="relative">
+            {presets[settings.provider].needsApiKey && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">API key</label>
                 <input
                   type="password"
-                  value={form.apiKey}
-                  onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
-                  placeholder="sk-..."
-                  className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                  autoComplete="off"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={settings.apiKeySet ? "Saved; leave blank to keep" : "nvapi-…"}
+                  className={inputClass}
                 />
-                {config?.hasApiKey && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-green-600 flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                    Stored securely
-                  </span>
-                )}
+                <p className="text-xs text-gray-500 mt-1">
+                  Encrypted before it is stored. If NVIDIA_API_KEY is set on the server, it is used when no key is saved here.
+                </p>
               </div>
-              <p className="text-xs text-gray-500 mt-1">
-                API key is encrypted before storage. Leave blank to keep existing key.
-              </p>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+              {models && settings.provider === "nim" ? (
+                <select
+                  value={settings.model}
+                  onChange={(e) => setSettings({ ...settings, model: e.target.value })}
+                  required
+                  className={inputClass}
+                >
+                  {models.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={settings.model}
+                  onChange={(e) => setSettings({ ...settings, model: e.target.value })}
+                  required
+                  className={inputClass}
+                />
+              )}
+              {settings.provider === "nim" && !models && (
+                <p className="text-xs text-gray-500 mt-1">Enter your API key and click Test connection to load the model list.</p>
+              )}
             </div>
 
-            <div className="pt-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Review model (optional)</label>
+              <input
+                list="review-models"
+                value={settings.reviewModel}
+                onChange={(e) => setSettings({ ...settings, reviewModel: e.target.value })}
+                placeholder="Leave blank to reuse the model above"
+                className={inputClass}
+              />
+              <datalist id="review-models">
+                {models?.map((id) => (
+                  <option key={id} value={id} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="flex gap-3 pt-2">
               <button
                 type="submit"
-                disabled={saving}
-                className={cn(
-                  "w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-white transition-all disabled:opacity-70",
-                  "bg-indigo-600 hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-300 focus:outline-none"
-                )}
+                disabled={busy}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70"
               >
-                {saving ? "Saving..." : "Save Configuration"}
+                {busy && busyLabel.startsWith("Saving") ? "Saving…" : "Save"}
                 <Save className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => testConnection(settings.baseUrl, apiKey)}
+                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-indigo-600 border border-indigo-200 hover:bg-indigo-50 disabled:opacity-70"
+              >
+                {busy && !busyLabel.startsWith("Saving") ? "Testing…" : "Test connection"}
+                <Plug className="w-4 h-4" />
               </button>
             </div>
           </form>
-        </div>
-
-        {config && (
-          <div className="mt-8 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Current Configuration</h2>
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between p-3 rounded-lg bg-gray-50">
-                <span className="text-gray-500">Provider</span>
-                <span className="font-medium text-gray-900 capitalize">{config.provider}</span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-gray-50">
-                <span className="text-gray-500">Model</span>
-                <span className="font-medium text-gray-900">{config.model}</span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-gray-50">
-                <span className="text-gray-500">Endpoint</span>
-                <span className="font-medium text-gray-900">
-                  {config.endpoint || "Default"}
-                </span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-gray-50">
-                <span className="text-gray-500">API Key</span>
-                <span className={cn(
-                  "font-medium",
-                  config.hasApiKey ? "text-green-600" : "text-gray-400"
-                )}>
-                  {config.hasApiKey ? "●●●●●●●● (encrypted)" : "Not set"}
-                </span>
-              </div>
-              <div className="flex justify-between p-3 rounded-lg bg-gray-50">
-                <span className="text-gray-500">Last Updated</span>
-                <span className="font-medium text-gray-900">
-                  {new Date(config.updatedAt).toLocaleDateString()}
-                </span>
-              </div>
-            </div>
-          </div>
         )}
       </div>
     </div>
