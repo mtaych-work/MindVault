@@ -10,6 +10,7 @@ export async function GET() {
   }
 
   const lessons = await prisma.lesson.findMany({
+    where: session.user.role === "ADMIN" ? undefined : { isPublished: true },
     include: {
       category: true,
       contents: {
@@ -32,17 +33,19 @@ export async function POST(req: Request) {
   try {
     const { title, slug, categoryId, readTime, description } = await req.json();
 
-    if (!title || !slug || !categoryId) {
+    if (!title || !categoryId) {
       return NextResponse.json(
-        { error: "Title, slug, and category are required" },
+        { error: "Title and category are required" },
         { status: 400 }
     );
     }
 
+    const generatedSlug = String(slug || title).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
     const lesson = await prisma.lesson.create({
       data: {
         title,
-        slug,
+        slug: generatedSlug,
         categoryId,
         estimatedMinutes: readTime || 5,
         description: description || null,

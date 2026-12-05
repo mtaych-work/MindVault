@@ -6,7 +6,7 @@ import { Plus, Trash2, Edit3, BookOpen, LayoutGrid } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Category = { id: string; name: string; slug: string };
-type Lesson = { id: string; title: string; categoryId: string; readTime?: number };
+type Lesson = { id: string; title: string; slug?: string; categoryId: string; readTime?: number; estimatedMinutes?: number; isPublished?: boolean };
 type FormData = {
   id?: string;
   name?: string;
@@ -57,8 +57,8 @@ export default function ContentPage() {
   }
 
   async function saveLesson(data: FormData) {
-    const res = await fetch("/api/lessons", {
-      method: "POST",
+    const res = await fetch(data.id ? `/api/lessons/${data.id}` : "/api/lessons", {
+      method: data.id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
@@ -83,12 +83,16 @@ export default function ContentPage() {
     });
   }
 
-  function handleLessonSubmit(e: React.FormEvent) {
+  async function handleLessonSubmit(e: React.FormEvent) {
     e.preventDefault();
-    saveLesson(formData).then(() => {
+    try {
+      const result = await saveLesson(formData);
+      if (result.error) throw new Error(result.error);
       setFormOpen(false);
-      loadData();
-    });
+      await loadData();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not save lesson");
+    }
   }
 
   if (loading) {
@@ -216,6 +220,7 @@ export default function ContentPage() {
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Title</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Category</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Read Time</th>
+                  <th className="px-6 py-3 text-sm font-semibold text-gray-600">Status</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600 text-right">Actions</th>
                 </tr>
               </thead>
@@ -233,12 +238,13 @@ export default function ContentPage() {
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {categories.find((c) => c.id === les.categoryId)?.name || "Uncategorized"}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{les.readTime} min</td>
+                    <td className="px-6 py-4 text-sm text-gray-500">{les.estimatedMinutes ?? les.readTime ?? 5} min</td>
+                    <td className="px-6 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => {
                           setFormType("lesson");
-                          setFormData(les);
+                          setFormData({ ...les, readTime: les.estimatedMinutes });
                           setFormOpen(true);
                         }}
                         className="text-indigo-600 hover:text-indigo-700 mr-2"

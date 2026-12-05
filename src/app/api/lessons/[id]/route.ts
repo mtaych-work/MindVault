@@ -69,6 +69,38 @@ export async function GET(
   });
 }
 
+export async function PATCH(
+  req: Request,
+  { params }: { params: { id: string } },
+) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== "ADMIN") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const data: { title?: string; slug?: string; categoryId?: string; estimatedMinutes?: number } = {};
+    if (typeof body.title === "string" && body.title.trim()) {
+      data.title = body.title.trim();
+      data.slug = typeof body.slug === "string" && body.slug.trim()
+        ? body.slug.trim()
+        : body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+    if (typeof body.categoryId === "string" && body.categoryId) data.categoryId = body.categoryId;
+    const minutes = Number(body.readTime ?? body.estimatedMinutes);
+    if (Number.isFinite(minutes) && minutes > 0) data.estimatedMinutes = Math.floor(minutes);
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ error: "No lesson changes were provided" }, { status: 400 });
+    }
+    const lesson = await prisma.lesson.update({ where: { id: params.id }, data });
+    return NextResponse.json({ lesson });
+  } catch (error) {
+    console.error("Update lesson error:", error);
+    return NextResponse.json({ error: "Could not update lesson" }, { status: 500 });
+  }
+}
+
 export async function DELETE(
   req: Request,
   { params }: { params: { id: string } }
