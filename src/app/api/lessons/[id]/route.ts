@@ -130,7 +130,14 @@ export async function PATCH(
     }
     if (typeof body.title === "string" && body.title.trim()) {
       data.title = body.title.trim();
-      data.slug = body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      data.slug = typeof body.slug === "string"
+        ? body.slug.trim().toLowerCase()
+        : body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    } else if (typeof body.slug === "string") {
+      data.slug = body.slug.trim().toLowerCase();
+    }
+    if (data.slug !== undefined && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.slug)) {
+      return NextResponse.json({ error: "Slug must use lowercase letters, numbers, and hyphens" }, { status: 400 });
     }
     if (typeof body.categoryId === "string" && body.categoryId) data.categoryId = body.categoryId;
     const minutes = Number(body.readTime ?? body.estimatedMinutes);

@@ -15,6 +15,7 @@ type PendingLesson = {
   category: { name: string; color: string };
   contents: LessonContent[];
 };
+type ReviewCategory = { id: string; name: string };
 type LearnerDraftLesson = { title: string; description?: string; source: string; estimatedMinutes?: number; paragraphs: string[]; keyTakeaways: string[]; quiz: { question: string; options: string[]; correctAnswer: number }[]; svg: string | null };
 type LearnerSubmission = { id: string; categoryName: string; sourceSummary: string; lessonCount: number; createdAt: string; user: { name: string | null; email: string }; request?: { sources?: { type: string; reference: string; content?: string }[]; learningGoal?: string; lessonCount?: number } | null; draft: { category: { name: string }; lessons: LearnerDraftLesson[] } | null };
 type SourceType = "book" | "website" | "article" | "idea";
@@ -29,10 +30,11 @@ type SubmissionLessonCardProps = {
   lesson: LearnerDraftLesson;
   index: number;
   busy: boolean;
-  onReview: (submissionId: string, index: number, title: string, action: "approveLesson" | "rejectLesson") => void;
+  onReview: (submissionId: string, index: number, title: string, action: "approveLesson" | "rejectLesson", categoryId?: string) => void;
+  categoryId?: string;
 };
 
-function SubmissionLessonCard({ submissionId, lesson, index, busy, onReview }: SubmissionLessonCardProps) {
+function SubmissionLessonCard({ submissionId, lesson, index, busy, onReview, categoryId }: SubmissionLessonCardProps) {
   return <article className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800">
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
       {lesson.svg && isSafeSvg(lesson.svg) && <img src={svgDataUrl(lesson.svg)} alt={`Visual guide for ${lesson.title}`} className="max-h-36 w-full rounded-xl bg-slate-50 object-contain p-2 dark:bg-white/[0.04] sm:w-56" />}
@@ -43,7 +45,7 @@ function SubmissionLessonCard({ submissionId, lesson, index, busy, onReview }: S
     {lesson.quiz?.map((quiz, quizIndex) => <div key={quizIndex} className="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz · answer {String.fromCharCode(65 + quiz.correctAnswer)}</p><p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{quiz.question}</p><ul className="mt-1 list-inside list-disc text-sm text-gray-700 dark:text-slate-200">{quiz.options.map((option, optionIndex) => <li key={optionIndex}>{option}</li>)}</ul></div>)}
     <div className="mt-4 flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-white/10">
       <button type="button" onClick={() => onReview(submissionId, index, lesson.title, "rejectLesson")} disabled={busy} className="rounded-xl border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10">{busy ? "Saving…" : "Reject lesson"}</button>
-      <button type="button" onClick={() => onReview(submissionId, index, lesson.title, "approveLesson")} disabled={busy} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">{busy ? "Saving…" : "Approve and publish lesson"}</button>
+      <button type="button" onClick={() => onReview(submissionId, index, lesson.title, "approveLesson", categoryId)} disabled={busy} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">{busy ? "Saving…" : "Approve and publish lesson"}</button>
     </div>
   </article>;
 }
@@ -75,6 +77,8 @@ export default function GenerationPage() {
   const [lessonCount, setLessonCount] = useState(5);
   const [pending, setPending] = useState<PendingLesson[]>([]);
   const [submissions, setSubmissions] = useState<LearnerSubmission[]>([]);
+  const [categories, setCategories] = useState<ReviewCategory[]>([]);
+  const [submissionCategoryIds, setSubmissionCategoryIds] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -83,12 +87,13 @@ export default function GenerationPage() {
 
   async function loadPending() {
     try {
-      const [response, submissionsResponse] = await Promise.all([fetch("/api/admin/review"), fetch("/api/admin/submissions", { cache: "no-store" })]);
-      const [data, submissionsData] = await Promise.all([response.json(), submissionsResponse.json()]);
+      const [response, submissionsResponse, categoriesResponse] = await Promise.all([fetch("/api/admin/review"), fetch("/api/admin/submissions", { cache: "no-store" }), fetch("/api/categories")]);
+      const [data, submissionsData, categoriesData] = await Promise.all([response.json(), submissionsResponse.json(), categoriesResponse.json()]);
       if (!response.ok) throw new Error(data.error || "Could not load review queue");
       if (!submissionsResponse.ok) throw new Error(submissionsData.error || "Could not load learner submissions");
       setPending(data.lessons ?? []);
       setSubmissions(submissionsData.submissions ?? []);
+      setCategories(categoriesData.categories ?? []);
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Could not load review queue", kind: "error" });
     } finally {
@@ -167,7 +172,7 @@ export default function GenerationPage() {
     }
   }
 
-  async function reviewSubmissionLesson(id: string, lessonIndex: number, lessonTitle: string, action: "approveLesson" | "rejectLesson") {
+  async function reviewSubmissionLesson(id: string, lessonIndex: number, lessonTitle: string, action: "approveLesson" | "rejectLesson", categoryId?: string) {
     if (action === "rejectLesson" && !window.confirm(`Reject “${lessonTitle}”? This lesson will not be published.`)) return;
     setBusyId(`submission:${id}`);
     setMessage(null);
@@ -175,7 +180,7 @@ export default function GenerationPage() {
       const response = await fetch(`/api/admin/submissions/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, lessonIndex, lessonTitle }),
+        body: JSON.stringify({ action, lessonIndex, lessonTitle, ...(categoryId ? { categoryId } : {}) }),
       });
       let data = await response.json();
       let duplicateDiscarded = false;
@@ -304,7 +309,7 @@ export default function GenerationPage() {
           <div className="mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-violet-700 dark:text-violet-300" /><h2 className="text-xl font-black text-gray-900 dark:text-white">Learner course requests</h2><span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-300/10 dark:text-violet-200">{submissions.length}</span></div>
           {loading ? <p className="rounded-2xl bg-white p-6 text-sm text-gray-500 dark:bg-slate-800 dark:text-slate-400">Loading learner submissions…</p> : submissions.length === 0 ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white/60 p-6 text-sm text-gray-500 dark:border-white/15 dark:bg-white/5 dark:text-slate-400">No learner submissions are waiting for review.</div> : <div className="space-y-4">{submissions.map((submission) => <article key={submission.id} className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm dark:border-violet-300/15 dark:bg-slate-800">
             <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start sm:p-6"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 dark:bg-violet-300/15 dark:text-violet-200">{submission.categoryName}</span><span className="text-xs text-gray-500 dark:text-slate-400">{submission.lessonCount} lessons · Submitted {new Date(submission.createdAt).toLocaleDateString()}</span></div><h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{submission.user.name || submission.user.email}</h3><p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{submission.user.email}</p><p className="mt-2 text-xs text-gray-500 dark:text-slate-400">Requested source: {submission.sourceSummary}</p>{submission.request?.learningGoal && <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Learning goal: {submission.request.learningGoal}</p>}<p className="mt-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">{submission.request ? "Waiting for admin generation" : "Generated and reviewed · awaiting your decision"}</p></div>{submission.request && <div className="flex shrink-0 gap-2"><button type="button" onClick={() => generateSubmission(submission.id)} disabled={busyId === `submission:${submission.id}`} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-800 disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{busyId === `submission:${submission.id}` ? "Generating…" : "Generate course"}</button><button type="button" onClick={() => reviewSubmission(submission.id, "reject")} disabled={busyId === `submission:${submission.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10"><Trash2 className="h-4 w-4" />Reject request</button></div>}</div>
-            {submission.draft ? <details open className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-50/60 dark:text-violet-300 dark:hover:bg-white/5 sm:px-6">Review each lesson ({submission.draft.lessons.length} awaiting decision)</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6">{submission.draft.lessons.map((lesson, index) => <SubmissionLessonCard key={`${lesson.title}-${index}`} submissionId={submission.id} lesson={lesson} index={index} busy={busyId === `submission:${submission.id}`} onReview={reviewSubmissionLesson} />)}</div></details> : submission.request ? <p className="border-t border-violet-100 p-4 text-sm text-violet-700 dark:border-violet-300/15 dark:text-violet-200">This request is waiting for an admin to generate its course.</p> : <p className="border-t border-red-200 p-4 text-sm text-red-700 dark:border-red-300/20 dark:text-red-200">The saved course draft could not be read; reject this submission.</p>}
+            {submission.draft ? <details open className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-50/60 dark:text-violet-300 dark:hover:bg-white/5 sm:px-6">Review each lesson ({submission.draft.lessons.length} awaiting decision)</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6"><label className="block max-w-md text-sm font-semibold text-gray-700 dark:text-slate-200">Publish course under category<select value={submissionCategoryIds[submission.id] ?? categories.find((category) => category.name === submission.draft?.category.name)?.id ?? ""} onChange={(event) => setSubmissionCategoryIds((values) => ({ ...values, [submission.id]: event.target.value }))} className="mt-1 block w-full rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-800"><option value="">Use proposed category: {submission.draft.category.name}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>{submission.draft.lessons.map((lesson, index) => <SubmissionLessonCard key={`${lesson.title}-${index}`} submissionId={submission.id} lesson={lesson} index={index} busy={busyId === `submission:${submission.id}`} onReview={reviewSubmissionLesson} categoryId={submissionCategoryIds[submission.id] ?? categories.find((category) => category.name === submission.draft?.category.name)?.id} />)}</div></details> : submission.request ? <p className="border-t border-violet-100 p-4 text-sm text-violet-700 dark:border-violet-300/15 dark:text-violet-200">This request is waiting for an admin to generate its course.</p> : <p className="border-t border-red-200 p-4 text-sm text-red-700 dark:border-red-300/20 dark:text-red-200">The saved course draft could not be read; reject this submission.</p>}
           </article>)}</div>}
         </section>
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Edit3, BookOpen, LayoutGrid, Sparkles, LoaderCircle, X, CheckCircle2 } from "lucide-react";
+import { Plus, Trash2, Edit3, BookOpen, LayoutGrid, Sparkles, LoaderCircle, X, CheckCircle2, Search } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { svgDataUrl } from "@/lib/presentation";
 
@@ -34,12 +34,34 @@ export default function ContentPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formType, setFormType] = useState<"category" | "lesson">("category");
   const [formData, setFormData] = useState<FormData>({});
+  const [searchText, setSearchText] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [migrationSourceId, setMigrationSourceId] = useState("");
+  const [migrationTargetId, setMigrationTargetId] = useState("");
+  const [migrating, setMigrating] = useState(false);
+  const [migrationNotice, setMigrationNotice] = useState("");
   const [enhancingId, setEnhancingId] = useState<string | null>(null);
   const [enhancement, setEnhancement] = useState<EnhancementPreview | null>(null);
   const [enhancementError, setEnhancementError] = useState("");
   const [applyingEnhancement, setApplyingEnhancement] = useState(false);
   const [enhancementNotice, setEnhancementNotice] = useState("");
   const router = useRouter();
+  const filteredCategories = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return categories.filter((category) => !query || `${category.name} ${category.slug}`.toLowerCase().includes(query));
+  }, [categories, searchText]);
+  const filteredLessons = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return lessons.filter((lesson) => {
+      const category = categories.find((item) => item.id === lesson.categoryId);
+      const source = lesson.contents?.find((item) => item.type === "source")?.content ?? "";
+      const matchesQuery = !query || `${lesson.title} ${lesson.slug ?? ""} ${category?.name ?? ""} ${source}`.toLowerCase().includes(query);
+      const matchesCategory = categoryFilter === "all" || lesson.categoryId === categoryFilter;
+      const matchesStatus = statusFilter === "all" || (statusFilter === "published" ? lesson.isPublished : !lesson.isPublished);
+      return matchesQuery && matchesCategory && matchesStatus;
+    });
+  }, [lessons, categories, searchText, categoryFilter, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -63,8 +85,8 @@ export default function ContentPage() {
   }
 
   async function saveCategory(data: FormData) {
-    const res = await fetch("/api/categories", {
-      method: "POST",
+    const res = await fetch(data.id ? `/api/categories/${data.id}` : "/api/categories", {
+      method: data.id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
@@ -90,12 +112,38 @@ export default function ContentPage() {
     loadData();
   }
 
+  async function migrateLessons() {
+    const source = categories.find((category) => category.id === migrationSourceId);
+    const target = categories.find((category) => category.id === migrationTargetId);
+    const count = lessons.filter((lesson) => lesson.categoryId === migrationSourceId).length;
+    if (!source || !target || source.id === target.id || count === 0) return;
+    if (!window.confirm(`Move ${count} lesson(s) from “${source.name}” to “${target.name}”? The lessons and their learner progress will be kept.`)) return;
+    setMigrating(true);
+    setMigrationNotice("");
+    try {
+      const response = await fetch("/api/categories/migrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceCategoryId: source.id, targetCategoryId: target.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not move lessons");
+      setMigrationNotice(`${data.moved} lesson(s) moved from “${source.name}” to “${target.name}”.`);
+      await loadData();
+    } catch (error) {
+      setMigrationNotice(error instanceof Error ? error.message : "Could not move lessons");
+    } finally {
+      setMigrating(false);
+    }
+  }
+
   function handleCategorySubmit(e: React.FormEvent) {
     e.preventDefault();
-    saveCategory(formData).then(() => {
+    saveCategory(formData).then((result) => {
+      if (result.error) throw new Error(result.error);
       setFormOpen(false);
       loadData();
-    });
+    }).catch((error) => window.alert(error instanceof Error ? error.message : "Could not save category"));
   }
 
   async function handleLessonSubmit(e: React.FormEvent) {
@@ -201,6 +249,7 @@ export default function ContentPage() {
         </div>
 
         {enhancementNotice && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{enhancementNotice}</p>}
+        {migrationNotice && <p className={`mb-5 rounded-xl border px-4 py-3 text-sm font-semibold ${migrationNotice.startsWith("Could not") ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role={migrationNotice.startsWith("Could not") ? "alert" : "status"}>{migrationNotice}</p>}
 
         <div className="flex gap-4 mb-6">
           <button
@@ -229,6 +278,38 @@ export default function ContentPage() {
           </button>
         </div>
 
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+          <label className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={activeTab === "categories" ? "Search categories by name or slug" : "Search lessons by title, category, or source"} aria-label="Search content" className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" />
+          </label>
+          {activeTab === "lessons" && <>
+            <select aria-label="Filter lessons by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+              <option value="all">All categories</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <select aria-label="Filter lessons by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
+              <option value="all">All statuses</option><option value="published">Published</option><option value="draft">Drafts</option>
+            </select>
+          </>}
+          <span className="shrink-0 text-sm text-gray-500">{activeTab === "categories" ? `${filteredCategories.length} of ${categories.length} categories` : `${filteredLessons.length} of ${lessons.length} lessons`}</span>
+        </div>
+
+        {activeTab === "categories" && <section className="mb-5 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 sm:p-5" aria-labelledby="migration-title">
+          <h2 id="migration-title" className="font-bold text-gray-900">Move lessons between categories</h2>
+          <p className="mt-1 text-sm text-gray-600">Move every lesson in one category into another. Lesson content and learner progress are preserved.</p>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <select aria-label="Category to move lessons from" value={migrationSourceId} onChange={(event) => setMigrationSourceId(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
+              <option value="">Move lessons from…</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name} ({lessons.filter((lesson) => lesson.categoryId === category.id).length})</option>)}
+            </select>
+            <span className="text-center text-sm font-semibold text-gray-500">to</span>
+            <select aria-label="Destination category" value={migrationTargetId} onChange={(event) => setMigrationTargetId(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm">
+              <option value="">Choose destination…</option>{categories.filter((category) => category.id !== migrationSourceId).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <button type="button" onClick={migrateLessons} disabled={migrating || !migrationSourceId || !migrationTargetId || migrationSourceId === migrationTargetId || !lessons.some((lesson) => lesson.categoryId === migrationSourceId)} className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{migrating ? "Moving…" : `Move ${lessons.filter((lesson) => lesson.categoryId === migrationSourceId).length} lesson${lessons.filter((lesson) => lesson.categoryId === migrationSourceId).length === 1 ? "" : "s"}`}</button>
+          </div>
+        </section>}
+
         {activeTab === "categories" ? (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <table className="w-full text-left">
@@ -241,7 +322,8 @@ export default function ContentPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {categories.map((cat) => (
+                {filteredCategories.length === 0 && <tr><td colSpan={4} className="px-6 py-10 text-center text-sm text-gray-500">No categories match these filters.</td></tr>}
+                {filteredCategories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -256,6 +338,17 @@ export default function ContentPage() {
                       {lessons.filter((l) => l.categoryId === cat.id).length}
                     </td>
                     <td className="px-6 py-4 text-right">
+                      <button
+                        onClick={() => {
+                          setFormType("category");
+                          setFormData({ id: cat.id, name: cat.name, slug: cat.slug });
+                          setFormOpen(true);
+                        }}
+                        aria-label={`Edit ${cat.name}`}
+                        className="text-indigo-600 hover:text-indigo-700 mr-3"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => deleteCategory(cat.id)}
                         className="text-red-500 hover:text-red-700"
@@ -282,7 +375,8 @@ export default function ContentPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {lessons.map((les) => (
+                {filteredLessons.length === 0 && <tr><td colSpan={6} className="px-6 py-10 text-center text-sm text-gray-500">No lessons match these filters.</td></tr>}
+                {filteredLessons.map((les) => (
                   <tr key={les.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -361,7 +455,7 @@ export default function ContentPage() {
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-4">
-                {formType === "category" ? "Add Category" : formData.id ? "Edit Lesson" : "Add Lesson"}
+                {formType === "category" ? (formData.id ? "Edit Category" : "Add Category") : formData.id ? "Edit Lesson" : "Add Lesson"}
               </h2>
               <form
                 onSubmit={
@@ -407,6 +501,16 @@ export default function ContentPage() {
 
                 {formType === "lesson" && (
                   <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Slug</label>
+                      <input
+                        type="text"
+                        value={formData.slug || ""}
+                        onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                        placeholder="e.g. lesson-title"
+                        className="w-full pl-3 pr-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                      />
+                    </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Source <span className="font-normal text-gray-500">(optional)</span></label>
                       <textarea

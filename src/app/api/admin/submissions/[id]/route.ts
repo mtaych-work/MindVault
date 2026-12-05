@@ -54,6 +54,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       if (!Number.isInteger(index) || index < 0 || index >= draft.lessons.length) return NextResponse.json({ error: "This lesson is no longer awaiting review." }, { status: 409 });
       const lesson = draft.lessons[index];
       if (typeof body.lessonTitle !== "string" || body.lessonTitle !== lesson.title) return NextResponse.json({ error: "The course changed. Refresh and review the current lesson list." }, { status: 409 });
+      const selectedCategoryId = body.action === "approveLesson" && typeof body.categoryId === "string" ? body.categoryId : "";
+      const selectedCategory = selectedCategoryId
+        ? await prisma.category.findUnique({ where: { id: selectedCategoryId }, select: { id: true, name: true } })
+        : null;
+      if (selectedCategoryId && !selectedCategory) {
+        return NextResponse.json({ error: "The selected category no longer exists. Refresh and choose another category." }, { status: 400 });
+      }
+      const targetCategoryName = selectedCategory?.name ?? draft.category.name.trim();
 
       const metadata = JSON.parse(submission.draftContent) as { _approvedLessonCount?: number };
       const approvedBefore = Number.isInteger(metadata._approvedLessonCount) ? metadata._approvedLessonCount! : 0;
@@ -63,9 +71,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       const finalStatus = remaining.length ? "PENDING" : approvedAfter > 0 ? "APPROVED" : "REJECTED";
 
       if (approving) {
-        const existingCategory = await prisma.category.findFirst({
-          where: { name: draft.category.name.trim() },
-          select: { id: true },
+        const existingCategory = selectedCategory ?? await prisma.category.findFirst({
+          where: { name: targetCategoryName },
+          select: { id: true, name: true },
         });
         if (existingCategory) {
           const existingLessons = await prisma.lesson.findMany({
@@ -86,7 +94,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
           if (duplicate) {
             return NextResponse.json({
               duplicate: true,
-              error: `“${lesson.title}” matches an existing lesson in “${draft.category.name}”. It was not published and remains in this request.`,
+              error: `“${lesson.title}” matches an existing lesson in “${targetCategoryName}”. It was not published and remains in this request.`,
             }, { status: 409 });
           }
         }
@@ -94,7 +102,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
       await prisma.$transaction(async (tx) => {
         if (approving) {
-          let category = await tx.category.findFirst({ where: { name: draft.category.name.trim() } });
+          let category = selectedCategoryId
+            ? await tx.category.findUnique({ where: { id: selectedCategoryId } })
+            : await tx.category.findFirst({ where: { name: targetCategoryName } });
           if (!category) {
             const count = await tx.category.count();
             const colors = ["indigo", "purple", "emerald", "rose", "blue", "amber"];
