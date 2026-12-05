@@ -215,13 +215,6 @@ export default function LessonPage({ params }: { params: { id: string } }) {
                   #{tag}
                 </span>
               ))}
-              {source && (
-                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs text-teal-900 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100" title={`Source: ${source}`}>
-                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                  <span className="shrink-0 font-bold">Source:</span>
-                  <span className="truncate">{source}</span>
-                </span>
-              )}
               <span className="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400">
                 {lesson.estimatedMinutes} min read
               </span>
@@ -231,6 +224,13 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             </h1>
             {lesson.description && (
               <p className="text-slate-600 dark:text-slate-300 text-lg">{lesson.description}</p>
+            )}
+            {source && (
+              <div className="mt-5 flex items-start gap-2 border-t border-slate-100 pt-3 dark:border-white/10" title={`Source: ${source}`}>
+                <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-300" />
+                <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">Source</span>
+                <span className="text-xs font-medium leading-5 text-slate-600 dark:text-slate-300">{source}</span>
+              </div>
             )}
           </div>
         </div>

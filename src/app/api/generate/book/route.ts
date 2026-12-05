@@ -228,7 +228,7 @@ export async function POST(req: Request) {
           categoryId: category.id,
           estimatedMinutes: item.estimatedMinutes || 3,
           order: index + 1,
-          isPublished: true,
+          isPublished: false,
           contents: {
             create: [
               { type: "source", content: item.source, order: -1 },
@@ -258,6 +258,7 @@ export async function POST(req: Request) {
       category: { id: category.id, name: category.name },
       created,
       skipped,
+      pendingReview: true,
     });
   } catch (error) {
     console.error("Generate book error:", error);
