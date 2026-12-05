@@ -57,13 +57,26 @@ function isValidQuiz(q: GeneratedQuiz): boolean {
   );
 }
 
-function parseBook(text: string): GeneratedBook {
+function parseJsonLoose(text: string): GeneratedBook {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start === -1 || end === -1) {
     throw new Error("The LLM did not return JSON.");
   }
-  const data = JSON.parse(text.slice(start, end + 1)) as GeneratedBook;
+  const raw = text.slice(start, end + 1);
+  try {
+    return JSON.parse(raw) as GeneratedBook;
+  } catch {
+    // Common LLM mistakes: raw line breaks inside strings and trailing commas.
+    const repaired = raw
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/,\s*([}\]])/g, "$1");
+    return JSON.parse(repaired) as GeneratedBook;
+  }
+}
+
+function parseBook(text: string): GeneratedBook {
+  const data = parseJsonLoose(text);
 
   if (!data.category?.name || !Array.isArray(data.lessons)) {
     throw new Error("The LLM response is missing a category or lessons.");
@@ -92,8 +105,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Book title is required" }, { status: 400 });
     }
 
-    const text = await callActiveLLM(systemPrompt, `Book title: ${bookTitle.trim()}`);
-    const book = parseBook(text);
+    const userPrompt = `Book title: ${bookTitle.trim()}`;
+    let book: GeneratedBook;
+    try {
+      book = parseBook(await callActiveLLM(systemPrompt, userPrompt));
+    } catch (firstError) {
+      if (!(firstError instanceof SyntaxError)) throw firstError;
+      // The model produced invalid JSON; ask once more and point out the problem.
+      const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
+      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt));
+    }
 
     const categoryName = book.category.name.trim();
     // Same find-or-create rules as prisma/seed.ts: categories by name, lessons by title.

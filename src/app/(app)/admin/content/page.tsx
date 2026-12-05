@@ -26,12 +26,20 @@ export default function ContentPage() {
   const [formData, setFormData] = useState<FormData>({});
   const [bookTitle, setBookTitle] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [genMessage, setGenMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (!generating) return;
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [generating]);
 
   async function loadData() {
     try {
@@ -200,6 +208,16 @@ export default function ContentPage() {
               {generating ? "Generating..." : "Generate"}
             </button>
           </div>
+          {generating && (
+            <div className="mt-4" role="status" aria-live="polite">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-indigo-100">
+                <div className="h-full w-1/3 rounded-full bg-indigo-500 animate-pulse" />
+              </div>
+              <p className="mt-2 text-sm text-gray-600">
+                The LLM is writing your course… {elapsed}s elapsed. This usually takes 30–90 seconds; please keep this page open.
+              </p>
+            </div>
+          )}
           {genMessage && (
             <p
               className={cn(
