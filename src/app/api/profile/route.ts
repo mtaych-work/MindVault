@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/account-access";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
@@ -13,13 +12,13 @@ function parseInterests(value: string): string[] {
 }
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const [user, categories] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { name: true, email: true, interests: true, recommendationMode: true },
+      select: { name: true, email: true, interests: true, recommendationMode: true, trialEndsAt: true },
     }),
     prisma.category.findMany({
       orderBy: { name: "asc" },
@@ -34,7 +33,7 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {

@@ -7,7 +7,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { colorHex } from "@/lib/presentation";
 
 type Category = { id: string; name: string; color: string; _count: { lessons: number } };
-type Profile = { name: string | null; email: string; interests: string[]; recommendationMode: "INTERESTS" | "RANDOM" };
+type Profile = { name: string | null; email: string; interests: string[]; recommendationMode: "INTERESTS" | "RANDOM"; trialEndsAt: string | null };
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -119,7 +119,7 @@ export default function ProfilePage() {
           <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full border-[35px] border-white/10" />
           <div className="relative flex items-center gap-5">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><UserRound className="h-8 w-8" /></div>
-            <div><p className="text-xs font-bold uppercase tracking-[.18em] text-teal-100">Your learning identity</p><h1 className="mt-1 text-3xl font-black tracking-tight">{profile?.name || "Curious learner"}</h1><p className="mt-1 text-sm text-white/75">{profile?.email}</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-[.18em] text-teal-100">Your learning identity</p><h1 className="mt-1 text-3xl font-black tracking-tight">{profile?.name || "Curious learner"}</h1><p className="mt-1 text-sm text-white/75">{profile?.email}</p>{profile && <p className="mt-2 text-xs font-semibold text-teal-100">{profile.trialEndsAt ? `Trial access ends ${new Date(profile.trialEndsAt).toLocaleDateString()}` : "Unlimited access"}</p>}</div>
           </div>
         </section>
 

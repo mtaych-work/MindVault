@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
+import { newLearnerTrialEndsAt } from "@/lib/account-access";
 
 export async function POST(req: Request) {
   try {
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
         email,
         password: hashedPassword,
         role: "USER",
+        trialEndsAt: await newLearnerTrialEndsAt("USER"),
       },
       select: {
         id: true,

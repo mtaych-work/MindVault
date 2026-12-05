@@ -1,14 +1,14 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { getSessionAccess } from "@/lib/account-access";
 
 export default async function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getServerSession(authOptions);
+  const { session, expired } = await getSessionAccess();
 
+  if (expired) redirect("/trial-expired");
   if (!session) {
     redirect("/login");
   }

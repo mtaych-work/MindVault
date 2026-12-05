@@ -11,9 +11,18 @@ type UserRow = {
   email: string;
   role: "USER" | "ADMIN";
   createdAt: string;
+  trialEndsAt: string | null;
   isCurrentUser: boolean;
   newPassword?: string;
 };
+
+function dateInput(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
 
 export default function UserManagementPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -22,13 +31,19 @@ export default function UserManagementPage() {
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [newUser, setNewUser] = useState({ name: "", email: "", password: "", role: "USER" as "USER" | "ADMIN" });
+  const [trialDays, setTrialDays] = useState<number | null>(14);
+  const [savedTrialDays, setSavedTrialDays] = useState<number | null>(14);
+  const [savingTrial, setSavingTrial] = useState(false);
 
   async function loadUsers() {
     try {
-      const response = await fetch("/api/admin/users");
-      const data = await response.json();
+      const [response, settingsResponse] = await Promise.all([fetch("/api/admin/users"), fetch("/api/admin/users/settings")]);
+      const [data, settings] = await Promise.all([response.json(), settingsResponse.json()]);
       if (!response.ok) throw new Error(data.error || "Could not load users");
+      if (!settingsResponse.ok) throw new Error(settings.error || "Could not load trial settings");
       setUsers(data.users ?? []);
+      setTrialDays(settings.trialDays ?? null);
+      setSavedTrialDays(settings.trialDays ?? null);
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Could not load users", error: true });
     } finally {
@@ -64,6 +79,27 @@ export default function UserManagementPage() {
     }
   }
 
+  async function saveTrialSettings() {
+    setSavingTrial(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/users/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trialDays }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save trial settings");
+      setTrialDays(data.trialDays ?? null);
+      setSavedTrialDays(data.trialDays ?? null);
+      setMessage({ text: "Default access for new learner accounts saved.", error: false });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Could not save trial settings", error: true });
+    } finally {
+      setSavingTrial(false);
+    }
+  }
+
   async function saveUser(user: UserRow) {
     setSavingId(user.id);
     setMessage(null);
@@ -71,7 +107,7 @@ export default function UserManagementPage() {
       const response = await fetch(`/api/admin/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: user.name, email: user.email, role: user.role, password: user.newPassword }),
+        body: JSON.stringify({ name: user.name, email: user.email, role: user.role, password: user.newPassword, trialEndsAt: user.trialEndsAt }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update account");
@@ -110,6 +146,17 @@ export default function UserManagementPage() {
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="mb-8"><p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">Accounts & access</p><h1 className="mt-1 text-3xl font-black tracking-tight text-gray-900 dark:text-white">User Management</h1><p className="mt-2 text-sm text-gray-600 dark:text-slate-300">Create accounts, edit profile details, reset passwords, and manage admin roles.</p></div>
 
+        <section className="mb-6 rounded-3xl border border-violet-100 bg-white p-6 shadow-sm dark:border-violet-300/15 dark:bg-slate-800 sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div><p className="text-xs font-extrabold uppercase tracking-[.15em] text-violet-700 dark:text-violet-300">New learner accounts</p><h2 className="mt-1 text-xl font-black text-gray-900 dark:text-white">Default trial access</h2><p className="mt-1 max-w-xl text-sm text-gray-600 dark:text-slate-300">This applies to learner accounts created after you save. Existing accounts keep their current expiry. Admin accounts are unlimited by default.</p></div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-xs font-bold text-gray-500 dark:text-slate-400">Trial length (days)<input type="number" min={1} max={3650} disabled={trialDays === null} value={trialDays ?? ""} onChange={(event) => setTrialDays(event.target.value ? Number(event.target.value) : 14)} className={`${fieldClass} mt-1.5 w-36 disabled:opacity-50`} /></label>
+              <label className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-200"><input type="checkbox" checked={trialDays === null} onChange={(event) => setTrialDays(event.target.checked ? null : 14)} className="h-4 w-4 rounded border-gray-300 text-violet-700 focus:ring-violet-500" />Unlimited</label>
+              <button type="button" onClick={saveTrialSettings} disabled={savingTrial || (trialDays === savedTrialDays) || (trialDays !== null && (!Number.isInteger(trialDays) || trialDays < 1 || trialDays > 3650))} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{savingTrial ? "Saving…" : "Save trial setting"}</button>
+            </div>
+          </div>
+        </section>
+
         <form onSubmit={createUser} className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-8">
           <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white"><Plus className="h-5 w-5 text-teal-700 dark:text-teal-300" />Add user</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -123,8 +170,7 @@ export default function UserManagementPage() {
         <div className="mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-teal-700 dark:text-teal-300" /><h2 className="text-xl font-black text-gray-900 dark:text-white">Accounts</h2><span className="rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-bold text-gray-700 dark:bg-white/10 dark:text-slate-200">{users.length}</span></div>
         {message && <p className={`mb-4 rounded-xl px-4 py-3 text-sm font-medium ${message.error ? "bg-red-50 text-red-700 dark:bg-red-300/10 dark:text-red-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200"}`} role="status" aria-live="polite">{message.text}</p>}
         {loading ? <p className="rounded-2xl bg-white p-8 text-center text-gray-500 dark:bg-slate-800 dark:text-slate-400">Loading accounts…</p> : <div className="space-y-3">{users.map((user) => <article key={user.id} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-5">
-          <div className="mb-4 flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white"><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${user.role === "ADMIN" ? "bg-amber-100 text-amber-700 dark:bg-amber-300/15 dark:text-amber-200" : "bg-teal-100 text-teal-700 dark:bg-teal-300/15 dark:text-teal-200"}`}>{user.role === "ADMIN" ? <ShieldCheck className="h-4 w-4" /> : <Users className="h-4 w-4" />}</span>{user.isCurrentUser ? "You" : user.role === "ADMIN" ? "Administrator" : "Learner"}<span className="font-normal text-gray-400">· Joined {new Date(user.createdAt).toLocaleDateString()}</span></div>{user.isCurrentUser && <span className="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">Current account</span>}</div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Name<input value={user.name ?? ""} onChange={(event) => updateDraft(user.id, { name: event.target.value })} className={`${fieldClass} mt-1.5 font-normal`} /></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Email<input type="email" value={user.email} onChange={(event) => updateDraft(user.id, { email: event.target.value })} className={`${fieldClass} mt-1.5 font-normal`} /></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Role<select value={user.role} disabled={user.isCurrentUser} onChange={(event) => updateDraft(user.id, { role: event.target.value as "USER" | "ADMIN" })} className={`${fieldClass} mt-1.5 font-normal disabled:opacity-60`}><option value="USER">Learner</option><option value="ADMIN">Admin</option></select></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400"><span className="inline-flex items-center gap-1"><KeyRound className="h-3 w-3" />New password</span><input type="password" minLength={6} value={user.newPassword ?? ""} onChange={(event) => updateDraft(user.id, { newPassword: event.target.value })} placeholder="Leave empty to keep" className={`${fieldClass} mt-1.5 font-normal`} /></label></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Name<input value={user.name ?? ""} onChange={(event) => updateDraft(user.id, { name: event.target.value })} className={`${fieldClass} mt-1.5 font-normal`} /></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Email<input type="email" value={user.email} onChange={(event) => updateDraft(user.id, { email: event.target.value })} className={`${fieldClass} mt-1.5 font-normal`} /></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Role<select value={user.role} disabled={user.isCurrentUser} onChange={(event) => updateDraft(user.id, { role: event.target.value as "USER" | "ADMIN" })} className={`${fieldClass} mt-1.5 font-normal disabled:opacity-60`}><option value="USER">Learner</option><option value="ADMIN">Admin</option></select></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400">Access expires<input type="date" value={dateInput(user.trialEndsAt)} onChange={(event) => updateDraft(user.id, { trialEndsAt: event.target.value ? new Date(`${event.target.value}T23:59:59`).toISOString() : null })} className={`${fieldClass} mt-1.5 font-normal`} /><span className="mt-1 block font-normal">Leave blank for unlimited</span></label><label className="text-xs font-bold text-gray-500 dark:text-slate-400"><span className="inline-flex items-center gap-1"><KeyRound className="h-3 w-3" />New password</span><input type="password" minLength={6} value={user.newPassword ?? ""} onChange={(event) => updateDraft(user.id, { newPassword: event.target.value })} placeholder="Leave empty to keep" className={`${fieldClass} mt-1.5 font-normal`} /></label></div>
           <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => saveUser(user)} disabled={savingId === user.id} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-teal-800 disabled:opacity-50 dark:bg-teal-300 dark:text-slate-950"><Save className="h-4 w-4" />{savingId === user.id ? "Saving…" : "Save changes"}</button><button type="button" onClick={() => deleteUser(user)} disabled={savingId === user.id || user.isCurrentUser} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10"><Trash2 className="h-4 w-4" />Delete</button></div>
         </article>)}</div>}
       </div>

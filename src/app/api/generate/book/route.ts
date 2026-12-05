@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/account-access";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { callActiveLLM, callReviewLLM, resolveLLMConfig } from "@/lib/llm";
@@ -259,7 +258,7 @@ function parseBook(text: string, sourceLabels: string[]): { category: GeneratedB
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

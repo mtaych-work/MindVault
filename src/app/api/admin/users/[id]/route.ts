@@ -1,13 +1,12 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
+import { getActiveSession } from "@/lib/account-access";
 
 type Context = { params: { id: string } };
 
 async function adminSession() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   return session?.user.role === "ADMIN" ? session : null;
 }
 
@@ -20,7 +19,7 @@ export async function PATCH(req: Request, { params }: Context) {
     const existing = await prisma.user.findUnique({ where: { id: params.id }, select: { id: true, role: true } });
     if (!existing) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-    const data: { name?: string | null; email?: string; role?: string; password?: string } = {};
+    const data: { name?: string | null; email?: string; role?: string; password?: string; trialEndsAt?: Date | null } = {};
     if (typeof body.name === "string") data.name = body.name.trim() || null;
     if (typeof body.email === "string") {
       const email = body.email.trim().toLowerCase();
@@ -42,12 +41,17 @@ export async function PATCH(req: Request, { params }: Context) {
       if (body.password.length < 6) return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
       data.password = await bcrypt.hash(body.password, 12);
     }
+    if (Object.prototype.hasOwnProperty.call(body, "trialEndsAt")) {
+      if (body.trialEndsAt === null) data.trialEndsAt = null;
+      else if (typeof body.trialEndsAt === "string" && !Number.isNaN(Date.parse(body.trialEndsAt))) data.trialEndsAt = new Date(body.trialEndsAt);
+      else return NextResponse.json({ error: "Access expiry must be a valid date or unlimited" }, { status: 400 });
+    }
     if (Object.keys(data).length === 0) return NextResponse.json({ error: "No account changes were provided" }, { status: 400 });
 
     const user = await prisma.user.update({
       where: { id: params.id },
       data,
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      select: { id: true, name: true, email: true, role: true, createdAt: true, trialEndsAt: true },
     });
     return NextResponse.json({ user });
   } catch (error) {

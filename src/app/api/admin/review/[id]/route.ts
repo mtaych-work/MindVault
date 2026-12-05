@@ -1,12 +1,11 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getActiveSession } from "@/lib/account-access";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 type Context = { params: { id: string } };
 
 async function requireAdmin() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   return session?.user.role === "ADMIN" ? session : null;
 }
 

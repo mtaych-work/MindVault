@@ -49,7 +49,7 @@ export default function RegisterPage() {
             <span className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg shadow-indigo-200 transition group-hover:scale-105">🧠</span>
             <span className="text-3xl font-bold tracking-tight text-gray-900">MindVault</span>
           </Link>
-          <p className="text-gray-600 mt-2">Create your account to start learning</p>
+          <p className="text-gray-600 mt-2">Create your account to start your access trial</p>
         </div>
 
         <div className="bg-white rounded-3xl shadow-xl shadow-indigo-100 p-8 border border-indigo-50">

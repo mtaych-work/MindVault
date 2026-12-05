@@ -1,11 +1,10 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
+import { getActiveSession, newLearnerTrialEndsAt } from "@/lib/account-access";
 
 async function adminSession() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   return session?.user.role === "ADMIN" ? session : null;
 }
 
@@ -13,7 +12,7 @@ export async function GET() {
   const session = await adminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, createdAt: true, trialEndsAt: true },
     orderBy: { createdAt: "desc" },
   });
   return NextResponse.json({ users: users.map((user) => ({ ...user, isCurrentUser: user.id === session.user.id })) });
@@ -31,8 +30,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Enter a name, valid email, and password of at least 6 characters" }, { status: 400 });
     }
     const user = await prisma.user.create({
-      data: { name, email, password: await bcrypt.hash(password, 12), role },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      data: { name, email, password: await bcrypt.hash(password, 12), role, trialEndsAt: await newLearnerTrialEndsAt(role) },
+      select: { id: true, name: true, email: true, role: true, createdAt: true, trialEndsAt: true },
     });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {
