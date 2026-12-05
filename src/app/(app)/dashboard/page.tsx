@@ -28,6 +28,7 @@ export default async function DashboardPage() {
     { href: "/paths", title: "Learning paths", detail: "Follow a topic in order and track how far you’ve come.", count: `${totalPaths} topics`, icon: Route, style: "violet" },
     { href: "/saved", title: "Saved lessons", detail: "Return to ideas you bookmarked while reading.", count: "Your personal shelf", icon: Bookmark, style: "amber" },
     { href: "/activity", title: "My activity", detail: "See completed lessons and pick up where you left off.", count: `${completedLessons} completed · ${progressPercent}%`, icon: Activity, style: "cyan" },
+    ...(!isAdmin ? [{ href: "/course-request", title: "Suggest a course", detail: "Request a course on a topic you want to learn.", count: "Up to two requests every 24 hours", icon: Sparkles, style: "violet" }] : []),
   ];
 
   return (

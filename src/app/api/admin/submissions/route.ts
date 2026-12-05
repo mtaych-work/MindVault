@@ -10,5 +10,10 @@ export async function GET() {
     include: { user: { select: { name: true, email: true } } },
     orderBy: { createdAt: "asc" },
   });
-  return NextResponse.json({ submissions: submissions.map(({ draftContent, ...submission }) => ({ ...submission, draft: (() => { try { return JSON.parse(draftContent); } catch { return null; } })() })) });
+  return NextResponse.json({ submissions: submissions.map(({ draftContent, ...submission }) => {
+    let parsed: unknown = null;
+    try { parsed = JSON.parse(draftContent) as unknown; } catch { /* malformed draft */ }
+    const isRequest = typeof parsed === "object" && parsed !== null && "request" in parsed && parsed.request === true;
+    return { ...submission, request: isRequest ? parsed : null, draft: isRequest ? null : parsed };
+  }) }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } });
 }

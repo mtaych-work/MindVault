@@ -16,12 +16,36 @@ type PendingLesson = {
   contents: LessonContent[];
 };
 type LearnerDraftLesson = { title: string; description?: string; source: string; estimatedMinutes?: number; paragraphs: string[]; keyTakeaways: string[]; quiz: { question: string; options: string[]; correctAnswer: number }[]; svg: string | null };
-type LearnerSubmission = { id: string; categoryName: string; sourceSummary: string; lessonCount: number; createdAt: string; user: { name: string | null; email: string }; draft: { category: { name: string }; lessons: LearnerDraftLesson[] } | null };
+type LearnerSubmission = { id: string; categoryName: string; sourceSummary: string; lessonCount: number; createdAt: string; user: { name: string | null; email: string }; request?: { sources?: { type: string; reference: string; content?: string }[]; learningGoal?: string; lessonCount?: number } | null; draft: { category: { name: string }; lessons: LearnerDraftLesson[] } | null };
 type SourceType = "book" | "website" | "article" | "idea";
 type GenerationSource = { id: string; type: SourceType; reference: string; content: string };
 
 function newSource(): GenerationSource {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type: "book", reference: "", content: "" };
+}
+
+type SubmissionLessonCardProps = {
+  submissionId: string;
+  lesson: LearnerDraftLesson;
+  index: number;
+  busy: boolean;
+  onReview: (submissionId: string, index: number, title: string, action: "approveLesson" | "rejectLesson") => void;
+};
+
+function SubmissionLessonCard({ submissionId, lesson, index, busy, onReview }: SubmissionLessonCardProps) {
+  return <article className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+      {lesson.svg && isSafeSvg(lesson.svg) && <img src={svgDataUrl(lesson.svg)} alt={`Visual guide for ${lesson.title}`} className="max-h-36 w-full rounded-xl bg-slate-50 object-contain p-2 dark:bg-white/[0.04] sm:w-56" />}
+      <div><h4 className="font-bold text-gray-900 dark:text-white">{index + 1}. {lesson.title}</h4>{lesson.description && <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{lesson.description}</p>}<p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{lesson.estimatedMinutes ?? 3} min · {lesson.source}</p></div>
+    </div>
+    <div className="mt-3 space-y-2">{lesson.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex} className="text-sm leading-6 text-gray-700 dark:text-slate-200">{paragraph}</p>)}</div>
+    {lesson.keyTakeaways?.length > 0 && <div className="mt-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200">Highlights</p><ul className="mt-1 list-inside list-disc text-sm text-gray-700 dark:text-slate-200">{lesson.keyTakeaways.map((item, takeawayIndex) => <li key={takeawayIndex}>{item}</li>)}</ul></div>}
+    {lesson.quiz?.map((quiz, quizIndex) => <div key={quizIndex} className="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz · answer {String.fromCharCode(65 + quiz.correctAnswer)}</p><p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{quiz.question}</p><ul className="mt-1 list-inside list-disc text-sm text-gray-700 dark:text-slate-200">{quiz.options.map((option, optionIndex) => <li key={optionIndex}>{option}</li>)}</ul></div>)}
+    <div className="mt-4 flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-white/10">
+      <button type="button" onClick={() => onReview(submissionId, index, lesson.title, "rejectLesson")} disabled={busy} className="rounded-xl border border-red-200 px-3 py-2 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10">{busy ? "Saving…" : "Reject lesson"}</button>
+      <button type="button" onClick={() => onReview(submissionId, index, lesson.title, "approveLesson")} disabled={busy} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">{busy ? "Saving…" : "Approve and publish lesson"}</button>
+    </div>
+  </article>;
 }
 
 function formatQuiz(content: string): string {
@@ -59,7 +83,7 @@ export default function GenerationPage() {
 
   async function loadPending() {
     try {
-      const [response, submissionsResponse] = await Promise.all([fetch("/api/admin/review"), fetch("/api/admin/submissions")]);
+      const [response, submissionsResponse] = await Promise.all([fetch("/api/admin/review"), fetch("/api/admin/submissions", { cache: "no-store" })]);
       const [data, submissionsData] = await Promise.all([response.json(), submissionsResponse.json()]);
       if (!response.ok) throw new Error(data.error || "Could not load review queue");
       if (!submissionsResponse.ok) throw new Error(submissionsData.error || "Could not load learner submissions");
@@ -123,8 +147,71 @@ export default function GenerationPage() {
     }
   }
 
-  async function reviewSubmission(id: string, action: "approve" | "reject") {
-    if (action === "reject" && !window.confirm("Reject this learner-submitted course? It will not be published.")) return;
+  async function generateSubmission(id: string) {
+    setBusyId(`submission:${id}`);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/generate/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate requested course");
+      setMessage({ text: `“${data.courseTitle}” was generated and reviewed. Review it below before publishing.`, kind: "success" });
+      await loadPending();
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Could not generate requested course", kind: "error" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reviewSubmissionLesson(id: string, lessonIndex: number, lessonTitle: string, action: "approveLesson" | "rejectLesson") {
+    if (action === "rejectLesson" && !window.confirm(`Reject “${lessonTitle}”? This lesson will not be published.`)) return;
+    setBusyId(`submission:${id}`);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/admin/submissions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, lessonIndex, lessonTitle }),
+      });
+      let data = await response.json();
+      let duplicateDiscarded = false;
+      if (!response.ok && data.duplicate) {
+        const prompt = `${data.error || `“${lessonTitle}” is a duplicate.`}\n\nRemove this duplicate from the request without publishing it?`;
+        if (!window.confirm(prompt)) {
+          setMessage({ text: data.error || "This lesson duplicates existing course content.", kind: "warning" });
+          return;
+        }
+        const discardResponse = await fetch(`/api/admin/submissions/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "rejectLesson", lessonIndex, lessonTitle }),
+        });
+        data = await discardResponse.json();
+        if (!discardResponse.ok) throw new Error(data.error || "Could not remove duplicate lesson");
+        duplicateDiscarded = true;
+      } else if (!response.ok) {
+        throw new Error(data.error || "Could not review this lesson");
+      }
+      setSubmissions((items) => items.flatMap((item) => {
+        if (item.id !== id) return [item];
+        if (data.remaining === 0) return [];
+        if (!data.draft) return [item];
+        return [{ ...item, draft: data.draft }];
+      }));
+      setMessage({ text: duplicateDiscarded ? `Duplicate “${lessonTitle}” was removed without publishing. ${data.remaining} lesson(s) remain in this request.` : action === "approveLesson" ? `“${lessonTitle}” was published. ${data.remaining} lesson(s) remain in this request.` : `“${lessonTitle}” was rejected. ${data.remaining} lesson(s) remain in this request.`, kind: duplicateDiscarded ? "warning" : "success" });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Could not review this lesson", kind: "error" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function reviewSubmission(id: string, action: "reject") {
+    if (!window.confirm("Reject this learner course request? It will not be generated or published.")) return;
     setBusyId(`submission:${id}`);
     setMessage(null);
     try {
@@ -136,7 +223,7 @@ export default function GenerationPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || `Could not ${action} course submission`);
       setSubmissions((items) => items.filter((item) => item.id !== id));
-      setMessage({ text: action === "approve" ? `Course approved and ${data.published} lesson(s) published${data.skipped ? `; ${data.skipped} duplicate(s) skipped` : ""}.` : "Course submission rejected; no lessons were published.", kind: "success" });
+      setMessage({ text: "Course request rejected; no lessons were published.", kind: "success" });
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : `Could not ${action} course submission`, kind: "error" });
     } finally {
@@ -198,14 +285,6 @@ export default function GenerationPage() {
           {message && <p className={`mt-4 text-sm font-medium ${message.kind === "success" ? "text-emerald-700 dark:text-emerald-300" : message.kind === "warning" ? "text-amber-800 dark:text-amber-200" : "text-red-700 dark:text-red-300"}`} role="status" aria-live="polite">{message.text}</p>}
         </form>
 
-        <section className="mb-10">
-          <div className="mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-violet-700 dark:text-violet-300" /><h2 className="text-xl font-black text-gray-900 dark:text-white">Learner-submitted courses</h2><span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-300/10 dark:text-violet-200">{submissions.length}</span></div>
-          {loading ? <p className="rounded-2xl bg-white p-6 text-sm text-gray-500 dark:bg-slate-800 dark:text-slate-400">Loading learner submissions…</p> : submissions.length === 0 ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white/60 p-6 text-sm text-gray-500 dark:border-white/15 dark:bg-white/5 dark:text-slate-400">No learner submissions are waiting for review.</div> : <div className="space-y-4">{submissions.map((submission) => <article key={submission.id} className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm dark:border-violet-300/15 dark:bg-slate-800">
-            <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start sm:p-6"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 dark:bg-violet-300/15 dark:text-violet-200">{submission.categoryName}</span><span className="text-xs text-gray-500 dark:text-slate-400">{submission.lessonCount} lessons · Submitted {new Date(submission.createdAt).toLocaleDateString()}</span></div><h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{submission.user.name || submission.user.email}</h3><p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{submission.user.email}</p><p className="mt-2 text-xs text-gray-500 dark:text-slate-400">Source: {submission.sourceSummary}</p><p className="mt-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">Reviewed by the second model · awaiting your decision</p></div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => reviewSubmission(submission.id, "approve")} disabled={busyId === `submission:${submission.id}` || !submission.draft} className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">{busyId === `submission:${submission.id}` ? "Reviewing…" : "Approve and publish"}</button><button type="button" onClick={() => reviewSubmission(submission.id, "reject")} disabled={busyId === `submission:${submission.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10"><Trash2 className="h-4 w-4" />Reject</button></div></div>
-            {submission.draft ? <details className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-50/60 dark:text-violet-300 dark:hover:bg-white/5 sm:px-6">Review course ({submission.draft.lessons.length} lessons)</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6">{submission.draft.lessons.map((lesson, index) => <div key={`${lesson.title}-${index}`} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800"><div className="flex flex-col gap-3 sm:flex-row sm:items-start">{lesson.svg && isSafeSvg(lesson.svg) && <img src={svgDataUrl(lesson.svg)} alt={`Visual guide for ${lesson.title}`} className="max-h-36 w-full rounded-xl bg-slate-50 object-contain p-2 dark:bg-white/[0.04] sm:w-56" />}<div><h4 className="font-bold text-gray-900 dark:text-white">{index + 1}. {lesson.title}</h4>{lesson.description && <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{lesson.description}</p>}<p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{lesson.estimatedMinutes ?? 3} min · {lesson.source}</p></div></div><div className="mt-3 space-y-2">{lesson.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex} className="text-sm leading-6 text-gray-700 dark:text-slate-200">{paragraph}</p>)}</div>{lesson.keyTakeaways?.length > 0 && <div className="mt-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200">Highlights</p><ul className="mt-1 list-inside list-disc text-sm text-gray-700 dark:text-slate-200">{lesson.keyTakeaways.map((item, takeawayIndex) => <li key={takeawayIndex}>{item}</li>)}</ul></div>}{lesson.quiz?.map((quiz, quizIndex) => <div key={quizIndex} className="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz · answer {String.fromCharCode(65 + quiz.correctAnswer)}</p><p className="mt-1 text-sm font-semibold text-gray-900 dark:text-white">{quiz.question}</p><ul className="mt-1 list-inside list-disc text-sm text-gray-700 dark:text-slate-200">{quiz.options.map((option, optionIndex) => <li key={optionIndex}>{option}</li>)}</ul></div>)}</div>)}</div></details> : <p className="border-t border-red-200 p-4 text-sm text-red-700 dark:border-red-300/20 dark:text-red-200">The saved course draft could not be read; reject this submission.</p>}
-          </article>)}</div>}
-        </section>
-
         <section>
           <div className="mb-4 flex items-center gap-2"><BookOpen className="h-5 w-5 text-teal-700 dark:text-teal-300" /><h2 className="text-xl font-black text-gray-900 dark:text-white">Review queue</h2><span className="rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-bold text-gray-700 dark:bg-white/10 dark:text-slate-200">{pending.length}</span></div>
           {loading ? <p className="rounded-2xl bg-white p-8 text-center text-gray-500 dark:bg-slate-800 dark:text-slate-400">Loading drafts…</p> : pending.length === 0 ? <div className="rounded-3xl border border-dashed border-gray-300 bg-white/60 p-10 text-center dark:border-white/15 dark:bg-white/5"><CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-300" /><h3 className="mt-3 font-bold text-gray-900 dark:text-white">Nothing to review</h3><p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Generated courses will appear here as drafts.</p></div> : <div className="space-y-4">{pending.map((lesson) => {
@@ -220,6 +299,15 @@ export default function GenerationPage() {
             </article>;
           })}</div>}
         </section>
+
+        <section className="mb-10">
+          <div className="mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-violet-700 dark:text-violet-300" /><h2 className="text-xl font-black text-gray-900 dark:text-white">Learner course requests</h2><span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-300/10 dark:text-violet-200">{submissions.length}</span></div>
+          {loading ? <p className="rounded-2xl bg-white p-6 text-sm text-gray-500 dark:bg-slate-800 dark:text-slate-400">Loading learner submissions…</p> : submissions.length === 0 ? <div className="rounded-2xl border border-dashed border-gray-300 bg-white/60 p-6 text-sm text-gray-500 dark:border-white/15 dark:bg-white/5 dark:text-slate-400">No learner submissions are waiting for review.</div> : <div className="space-y-4">{submissions.map((submission) => <article key={submission.id} className="overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-sm dark:border-violet-300/15 dark:bg-slate-800">
+            <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start sm:p-6"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 dark:bg-violet-300/15 dark:text-violet-200">{submission.categoryName}</span><span className="text-xs text-gray-500 dark:text-slate-400">{submission.lessonCount} lessons · Submitted {new Date(submission.createdAt).toLocaleDateString()}</span></div><h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{submission.user.name || submission.user.email}</h3><p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{submission.user.email}</p><p className="mt-2 text-xs text-gray-500 dark:text-slate-400">Requested source: {submission.sourceSummary}</p>{submission.request?.learningGoal && <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Learning goal: {submission.request.learningGoal}</p>}<p className="mt-2 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">{submission.request ? "Waiting for admin generation" : "Generated and reviewed · awaiting your decision"}</p></div>{submission.request && <div className="flex shrink-0 gap-2"><button type="button" onClick={() => generateSubmission(submission.id)} disabled={busyId === `submission:${submission.id}`} className="rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-800 disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{busyId === `submission:${submission.id}` ? "Generating…" : "Generate course"}</button><button type="button" onClick={() => reviewSubmission(submission.id, "reject")} disabled={busyId === `submission:${submission.id}`} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10"><Trash2 className="h-4 w-4" />Reject request</button></div>}</div>
+            {submission.draft ? <details open className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-50/60 dark:text-violet-300 dark:hover:bg-white/5 sm:px-6">Review each lesson ({submission.draft.lessons.length} awaiting decision)</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6">{submission.draft.lessons.map((lesson, index) => <SubmissionLessonCard key={`${lesson.title}-${index}`} submissionId={submission.id} lesson={lesson} index={index} busy={busyId === `submission:${submission.id}`} onReview={reviewSubmissionLesson} />)}</div></details> : submission.request ? <p className="border-t border-violet-100 p-4 text-sm text-violet-700 dark:border-violet-300/15 dark:text-violet-200">This request is waiting for an admin to generate its course.</p> : <p className="border-t border-red-200 p-4 text-sm text-red-700 dark:border-red-300/20 dark:text-red-200">The saved course draft could not be read; reject this submission.</p>}
+          </article>)}</div>}
+        </section>
+
       </div>
     </main>
   );

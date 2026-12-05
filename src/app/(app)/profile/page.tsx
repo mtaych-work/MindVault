@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, Check, Dice5, KeyRound, LockKeyhole, LoaderCircle, Send, Sparkles, UserRound } from "lucide-react";
+import { signOut } from "next-auth/react";
+import { ArrowLeft, Check, Dice5, KeyRound, LockKeyhole, LogOut, Sparkles, UserRound } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { colorHex } from "@/lib/presentation";
 
@@ -24,14 +25,6 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [submissionType, setSubmissionType] = useState<"book" | "idea" | "website">("book");
-  const [submissionReference, setSubmissionReference] = useState("");
-  const [submissionNotes, setSubmissionNotes] = useState("");
-  const [submissionGoal, setSubmissionGoal] = useState("");
-  const [submissionLessonCount, setSubmissionLessonCount] = useState(5);
-  const [submittingCourse, setSubmittingCourse] = useState(false);
-  const [submissionElapsed, setSubmissionElapsed] = useState(0);
-  const [submissionMessage, setSubmissionMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [mySubmissions, setMySubmissions] = useState<MySubmission[]>([]);
 
   useEffect(() => {
@@ -50,47 +43,12 @@ export default function ProfilePage() {
     void loadMySubmissions();
   }, []);
 
-  useEffect(() => {
-    if (!submittingCourse) return;
-    const timer = setInterval(() => setSubmissionElapsed((value) => value + 1), 1000);
-    return () => clearInterval(timer);
-  }, [submittingCourse]);
-
   async function loadMySubmissions() {
     try {
       const response = await fetch("/api/profile/submissions");
       const data = await response.json();
       if (response.ok) setMySubmissions(data.submissions ?? []);
     } catch { /* Keep profile usable if submission history is temporarily unavailable. */ }
-  }
-
-  async function submitCourseIdea(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmittingCourse(true);
-    setSubmissionElapsed(0);
-    setSubmissionMessage(null);
-    try {
-      const response = await fetch("/api/generate/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sources: [{ type: submissionType, reference: submissionReference, content: submissionNotes }],
-          learningGoal: submissionGoal,
-          lessonCount: submissionLessonCount,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not submit this course idea");
-      setSubmissionMessage({ text: `“${data.courseTitle}” was reviewed by ${data.reviewModel} and sent to the admin for final review.`, error: false });
-      setSubmissionReference("");
-      setSubmissionNotes("");
-      setSubmissionGoal("");
-      await loadMySubmissions();
-    } catch (error) {
-      setSubmissionMessage({ text: error instanceof Error ? error.message : "Could not submit this course idea", error: true });
-    } finally {
-      setSubmittingCourse(false);
-    }
   }
 
   function toggleBrainBreaks() {
@@ -164,7 +122,7 @@ export default function ProfilePage() {
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
-          <div className="flex items-center gap-3"><span className="font-extrabold text-gray-900 dark:text-white">Your profile</span><ThemeToggle /></div>
+          <div className="flex items-center gap-3"><span className="font-extrabold text-gray-900 dark:text-white">Your profile</span><ThemeToggle /><button type="button" aria-label="Log off" onClick={() => void signOut({ callbackUrl: "/login" })} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-red-700 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-red-300"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Log off</span></button></div>
         </div>
       </header>
 
@@ -177,21 +135,9 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {profile?.role === "USER" && <section className="mb-6 rounded-[2rem] border border-violet-100 bg-white p-6 shadow-sm dark:border-violet-300/15 dark:bg-slate-800 sm:p-8">
-          <div className="mb-5 flex items-start gap-4"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-300/15 dark:text-violet-200"><BookOpen className="h-5 w-5" /></span><div><p className="text-xs font-extrabold uppercase tracking-[.15em] text-violet-700 dark:text-violet-300">Share what you want to learn</p><h2 className="mt-1 text-xl font-black text-gray-900 dark:text-white">Suggest a course</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-gray-600 dark:text-slate-300">The generation model will build a course and a second model will review it. An admin then decides whether to publish it. You can submit up to two ideas every 24 hours.</p></div></div>
-          <form onSubmit={submitCourseIdea} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,0.55fr)_minmax(0,1.45fr)]">
-              <label className="text-xs font-bold text-gray-500 dark:text-slate-400">Source type<select value={submissionType} onChange={(event) => setSubmissionType(event.target.value as "book" | "idea" | "website")} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-white"><option value="book">Book</option><option value="idea">Topic or idea</option><option value="website">Website URL</option></select></label>
-              <label className="text-xs font-bold text-gray-500 dark:text-slate-400">{submissionType === "book" ? "Book title" : submissionType === "website" ? "Public HTTPS URL" : "Topic or idea"}<input required type={submissionType === "website" ? "url" : "text"} value={submissionReference} onChange={(event) => setSubmissionReference(event.target.value)} maxLength={500} placeholder={submissionType === "book" ? "e.g. The 7 Habits of Highly Effective People" : submissionType === "website" ? "https://example.com/article" : "e.g. Understanding compound growth"} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>
-            </div>
-            {submissionType !== "website" && <label className="block text-xs font-bold text-gray-500 dark:text-slate-400">Extra context <span className="font-normal">(optional)</span><textarea value={submissionNotes} onChange={(event) => setSubmissionNotes(event.target.value)} maxLength={20000} rows={3} placeholder={submissionType === "book" ? "Add notes or key points to guide the course." : "Add the angle, examples, or questions you want covered."} className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-normal text-gray-900 outline-none focus:border-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>}
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-              <label className="text-xs font-bold text-gray-500 dark:text-slate-400">What would you like to learn?<textarea value={submissionGoal} onChange={(event) => setSubmissionGoal(event.target.value)} maxLength={1000} rows={2} placeholder="Optional learning goal" className="mt-1.5 w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-normal text-gray-900 outline-none focus:border-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>
-              <label className="text-xs font-bold text-gray-500 dark:text-slate-400">Course size<select value={submissionLessonCount} onChange={(event) => setSubmissionLessonCount(Number(event.target.value))} className="mt-1.5 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-500 dark:border-white/10 dark:bg-white/5 dark:text-white"><option value={3}>3 lessons · quick overview</option><option value={5}>5 lessons · balanced</option><option value={8}>8 lessons · broader coverage</option></select></label>
-            </div>
-            <div className="flex flex-col gap-3 border-t border-gray-100 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between"><p className={`text-sm ${submissionMessage?.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}`} role="status" aria-live="polite">{submissionMessage?.text ?? (submittingCourse ? `Generating and reviewing… ${submissionElapsed}s elapsed. Keep this page open.` : "Your course will remain private until an admin approves it.")}</p><button type="submit" disabled={submittingCourse} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{submittingCourse ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{submittingCourse ? "Preparing submission…" : "Generate and submit"}</button></div>
-          </form>
-          {mySubmissions.length > 0 && <div className="mt-6 border-t border-gray-100 pt-5 dark:border-white/10"><h3 className="mb-3 text-sm font-bold text-gray-900 dark:text-white">Your submissions</h3><div className="space-y-2">{mySubmissions.map((item) => <div key={item.id} className="flex flex-col gap-2 rounded-xl bg-gray-50 px-4 py-3 dark:bg-white/[0.04] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold text-gray-900 dark:text-white">{item.categoryName} <span className="font-normal text-gray-500">· {item.lessonCount} lessons</span></p><p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{item.sourceSummary} · Submitted {new Date(item.createdAt).toLocaleDateString()}</p></div><span className={`w-fit rounded-full px-2.5 py-1 text-xs font-extrabold ${item.status === "PENDING" ? "bg-amber-100 text-amber-800 dark:bg-amber-300/10 dark:text-amber-200" : item.status === "APPROVED" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200" : "bg-rose-100 text-rose-800 dark:bg-rose-300/10 dark:text-rose-200"}`}>{item.status === "PENDING" ? "Awaiting admin review" : item.status === "APPROVED" ? "Approved" : "Not approved"}</span></div>)}</div></div>}
+        {profile?.role === "USER" && mySubmissions.length > 0 && <section className="mb-6 rounded-[2rem] border border-violet-100 bg-white p-6 shadow-sm dark:border-violet-300/15 dark:bg-slate-800 sm:p-8">
+          <h2 className="mb-4 text-xl font-black text-gray-900 dark:text-white">Your course submissions</h2>
+          <div className="space-y-2">{mySubmissions.map((item) => <div key={item.id} className="flex flex-col gap-2 rounded-xl bg-gray-50 px-4 py-3 dark:bg-white/[0.04] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold text-gray-900 dark:text-white">{item.categoryName} <span className="font-normal text-gray-500">· {item.lessonCount} lessons</span></p><p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{item.sourceSummary} · Submitted {new Date(item.createdAt).toLocaleDateString()}</p></div><span className={`w-fit rounded-full px-2.5 py-1 text-xs font-extrabold ${item.status === "PENDING" ? "bg-amber-100 text-amber-800 dark:bg-amber-300/10 dark:text-amber-200" : item.status === "APPROVED" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200" : "bg-rose-100 text-rose-800 dark:bg-rose-300/10 dark:text-rose-200"}`}>{item.status === "PENDING" ? "Awaiting admin review" : item.status === "APPROVED" ? "Approved" : "Not approved"}</span></div>)}</div>
         </section>}
 
         <section className="rounded-[2rem] border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-9">

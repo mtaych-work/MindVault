@@ -259,18 +259,30 @@ function parseBook(text: string, sourceLabels: string[]): { category: GeneratedB
 
 export async function POST(req: Request) {
   const session = await getActiveSession();
-  if (!session) {
+  if (!session || session.user.role !== "ADMIN") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const isLearnerSubmission = session.user.role !== "ADMIN";
+  const isLearnerSubmission = false;
 
   try {
+    const body = await req.json();
+    let targetSubmission: { id: string; userId: string } | null = null;
+    if (!isLearnerSubmission && typeof body.submissionId === "string") {
+      const submission = await prisma.courseSubmission.findUnique({ where: { id: body.submissionId }, select: { id: true, userId: true, status: true, draftContent: true, lessonCount: true } });
+      if (!submission || submission.status !== "PENDING") return NextResponse.json({ error: "This course request is no longer available." }, { status: 404 });
+      let request: { request?: boolean; sources?: unknown[]; learningGoal?: string; lessonCount?: number };
+      try { request = JSON.parse(submission.draftContent); } catch { request = {}; }
+      if (!request.request || !Array.isArray(request.sources)) return NextResponse.json({ error: "This request has already been generated." }, { status: 409 });
+      body.sources = request.sources;
+      body.learningGoal = request.learningGoal ?? "";
+      body.lessonCount = request.lessonCount ?? submission.lessonCount;
+      targetSubmission = { id: submission.id, userId: submission.userId };
+    }
     if (isLearnerSubmission) {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const submittedRecently = await prisma.courseSubmission.count({ where: { userId: session.user.id, createdAt: { gte: since } } });
       if (submittedRecently >= 2) return NextResponse.json({ error: "You can submit up to two course ideas every 24 hours." }, { status: 429 });
     }
-    const body = await req.json();
     const llmConfig = await resolveLLMConfig();
     const reviewModel = llmConfig.reviewModel.trim();
     if (!reviewModel || reviewModel === llmConfig.model) {
@@ -375,6 +387,15 @@ export async function POST(req: Request) {
     const warnings = [...visualResult.warnings];
     if (book.lessons.length < lessonCount) {
       warnings.push(`The LLM returned ${book.lessons.length} usable lesson(s) out of ${lessonCount} requested, even after a retry. Add more source notes or try a different model for broader coverage.`);
+    }
+
+    if (targetSubmission) {
+      const categoryName = book.category.name.trim();
+      await prisma.courseSubmission.update({
+        where: { id: targetSubmission.id },
+        data: { categoryName, sourceSummary: labels.join(" | "), draftContent: JSON.stringify(book), lessonCount: book.lessons.length },
+      });
+      return NextResponse.json({ submissionId: targetSubmission.id, pendingAdminReview: true, courseTitle: categoryName, lessonCount: book.lessons.length, reviewModel, warnings }, { status: 202 });
     }
 
     if (isLearnerSubmission) {
