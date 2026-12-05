@@ -248,21 +248,40 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { bookTitle } = await req.json();
-    if (!bookTitle || typeof bookTitle !== "string") {
-      return NextResponse.json({ error: "Book title is required" }, { status: 400 });
+    const body = await req.json();
+    const sourceType = typeof body.sourceType === "string" ? body.sourceType : "book";
+    const sourceInput = typeof body.source === "string" ? body.source.trim() : typeof body.bookTitle === "string" ? body.bookTitle.trim() : "";
+    const suppliedText = typeof body.content === "string" ? body.content.trim() : "";
+    if (!["book", "website", "article", "idea"].includes(sourceType)) {
+      return NextResponse.json({ error: "Choose a book, website, article, or idea source." }, { status: 400 });
+    }
+    if (!sourceInput) return NextResponse.json({ error: "A source title, URL, or idea is required." }, { status: 400 });
+    if (sourceInput.length > 500 || suppliedText.length > 20_000) return NextResponse.json({ error: "Source title must be under 500 characters and article text under 20,000 characters." }, { status: 400 });
+
+    let sourceLabel = `${sourceType === "website" ? "Website" : sourceType === "article" ? "Article" : sourceType === "idea" ? "Idea" : "Book"}: ${sourceInput}`;
+    let sourceText = suppliedText;
+    if (sourceType === "website") {
+      sourceText = await readWebsiteText(sourceInput);
+    } else if (sourceType === "article" && sourceText.length < 200) {
+      return NextResponse.json({ error: "Paste at least 200 characters of article text so the LLM has source material to work from." }, { status: 400 });
     }
 
-    const userPrompt = `Book title: ${bookTitle.trim()}`;
+    const userPrompt = [
+      `Source type: ${sourceType}`,
+      `Source label: ${sourceLabel}`,
+      sourceType === "book" ? "Create lessons from the book's known central ideas. Do not pretend to quote or reproduce the book." : "",
+      sourceType === "idea" ? "Develop this idea into a practical, accurate mini-course. Clearly distinguish established facts from suggestions." : "",
+      sourceText ? `Supplied source text:\n${sourceText}` : "",
+    ].filter(Boolean).join("\n\n");
     let book: ReturnType<typeof parseBook>;
     try {
       // Lessons include SVG diagrams, so allow a longer reply than the default.
-      book = parseBook(await callActiveLLM(systemPrompt, userPrompt, 8000), bookTitle.trim());
+      book = parseBook(await callActiveLLM(systemPrompt, userPrompt, 8000), sourceLabel);
     } catch (firstError) {
       if (!(firstError instanceof SyntaxError)) throw firstError;
       // The model produced invalid JSON; ask once more and point out the problem.
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
-      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000), bookTitle.trim());
+      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000), sourceLabel);
     }
     const visualResult = await ensureLessonVisuals(book);
     book = visualResult.book;
