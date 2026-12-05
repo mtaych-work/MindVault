@@ -78,8 +78,9 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("Generate error:", error);
+    const message = error instanceof Error ? error.message : "Failed to generate content";
     return NextResponse.json(
-      { error: "Failed to generate content" },
+      { error: message },
       { status: 500 }
     );
   }

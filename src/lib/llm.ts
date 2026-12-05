@@ -120,31 +120,45 @@ export async function callActiveLLM(
 ): Promise<string> {
   const config = await resolveLLMConfig();
   if (config.provider === "nim" && !config.apiKey) {
-    throw new Error("No NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.");
+    throw new Error(`LLM model "${config.model}" (${config.provider}) could not run: no NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.`);
   }
 
-  const res = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
-    },
-    body: JSON.stringify({
-      model: config.model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.7,
-      max_tokens: maxTokens,
-    }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
+  try {
+    const res = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.7,
+        max_tokens: maxTokens,
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
 
-  if (!res.ok) {
-    throw new Error(`LLM request failed: ${res.status} ${res.statusText}`);
+    if (!res.ok) {
+      throw new Error(`provider returned ${res.status} ${res.statusText}`);
+    }
+
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content.trim()) {
+      throw new Error("provider returned an empty response");
+    }
+    return content;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "unknown request error";
+    if (/\b503\b/.test(detail)) {
+      throw new Error(
+        `LLM model "${config.model}" (${config.provider}) is temporarily unavailable (HTTP 503). Open Admin → LLM Configuration and click Test connection. If this model fails, select another available model; if it passes, wait a few minutes and retry course generation.`,
+      );
+    }
+    throw new Error(`LLM model "${config.model}" (${config.provider}) failed: ${detail}`);
   }
-
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content || "";
 }

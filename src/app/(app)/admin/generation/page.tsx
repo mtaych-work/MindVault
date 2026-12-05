@@ -33,7 +33,7 @@ export default function GenerationPage() {
   const [generating, setGenerating] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; kind: "success" | "error" } | null>(null);
+  const [message, setMessage] = useState<{ text: string; kind: "success" | "warning" | "error" } | null>(null);
 
   async function loadPending() {
     try {
@@ -68,9 +68,10 @@ export default function GenerationPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generation failed");
+      const warnings: string[] = Array.isArray(data.warnings) ? data.warnings : [];
       setMessage({
-        text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} matching lesson(s) skipped` : ""}.`,
-        kind: "success",
+        text: `${data.created} lesson(s) added to the review queue${data.skipped ? `; ${data.skipped} matching lesson(s) skipped` : ""}.${warnings.length ? ` ${warnings.join(" ")}` : ""}`,
+        kind: warnings.length ? "warning" : "success",
       });
       setBookTitle("");
       await loadPending();
@@ -121,7 +122,7 @@ export default function GenerationPage() {
             <button type="submit" disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><Sparkles className="h-4 w-4" />{generating ? "Generating…" : "Generate course"}</button>
           </div>
           {generating && <div className="mt-4" role="status" aria-live="polite"><div className="h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-300/10"><div className="h-full w-1/3 animate-pulse rounded-full bg-teal-600 dark:bg-teal-300" /></div><p className="mt-2 text-sm text-gray-500 dark:text-slate-400">Writing the course and diagrams… {elapsed}s elapsed. Keep this page open while it generates.</p></div>}
-          {message && <p className={`mt-4 text-sm font-medium ${message.kind === "success" ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`} role="status" aria-live="polite">{message.text}</p>}
+          {message && <p className={`mt-4 text-sm font-medium ${message.kind === "success" ? "text-emerald-700 dark:text-emerald-300" : message.kind === "warning" ? "text-amber-800 dark:text-amber-200" : "text-red-700 dark:text-red-300"}`} role="status" aria-live="polite">{message.text}</p>}
         </form>
 
         <section>

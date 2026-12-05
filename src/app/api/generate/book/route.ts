@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { callActiveLLM } from "@/lib/llm";
+import { callActiveLLM, resolveLLMConfig } from "@/lib/llm";
 import { jsonrepair } from "jsonrepair";
 import { builtinIllustration, isSafeSvg } from "@/lib/presentation";
 
@@ -95,9 +95,11 @@ function parseJsonLoose<T>(text: string): T {
 
 async function ensureLessonVisuals(
   book: ReturnType<typeof parseBook>,
-): Promise<ReturnType<typeof parseBook>> {
+): Promise<{ book: ReturnType<typeof parseBook>; warnings: string[] }> {
   const missing = book.lessons.filter((lesson) => !lesson.svg);
-  if (missing.length === 0) return book;
+  if (missing.length === 0) return { book, warnings: [] };
+
+  const { model: modelName, provider } = await resolveLLMConfig();
 
   try {
     const visualPrompt = `Create one concise, topic-specific SVG teaching diagram for each lesson below. Choose the best format for each: flowchart or workflow for steps and decisions, cycle for repeating processes, comparison for related concepts, timeline for sequences, chart for data, or labeled illustration for objects and systems. Do not make decorative generic icons. Return ONLY valid JSON in this shape: {"visuals":[{"title":"exact lesson title","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>"}]}. Each SVG must be self-contained, under 1500 characters, with vibrant fills, clear arrows or relationships, at most 6 short labels of 3 words or fewer, no scripts and no external images. Use single quotes for SVG attributes. Lessons:\n${missing.map((lesson) => `Title: ${lesson.title}\nSummary: ${lesson.description ?? ""}\nKey ideas: ${lesson.paragraphs.join(" ")}`).join("\n\n")}`;
@@ -116,7 +118,8 @@ async function ensureLessonVisuals(
         )
         .map((visual) => [visual.title.trim().toLowerCase(), visual.svg.trim()]),
     );
-    return {
+    const missingLessons = missing.filter((lesson) => !svgByTitle.has(lesson.title.trim().toLowerCase()));
+    const resultBook = {
       ...book,
       lessons: book.lessons.map((lesson) => ({
         ...lesson,
@@ -126,14 +129,23 @@ async function ensureLessonVisuals(
           builtinIllustration(`${lesson.title} ${lesson.description ?? ""}`, "teal"),
       })),
     };
+    return {
+      book: resultBook,
+      warnings: missingLessons.length
+        ? [`LLM model "${modelName}" (${provider}) did not return a usable diagram for ${missingLessons.map((lesson) => `"${lesson.title}"`).join(", ")}. Built-in visuals were used for those lessons.`]
+        : [],
+    };
   } catch (error) {
     console.warn("Could not generate all lesson diagrams; using built-in visual fallback:", error);
     return {
-      ...book,
-      lessons: book.lessons.map((lesson) => ({
-        ...lesson,
-        svg: lesson.svg ?? builtinIllustration(`${lesson.title} ${lesson.paragraphs.join(" ")}`, "teal"),
-      })),
+      book: {
+        ...book,
+        lessons: book.lessons.map((lesson) => ({
+          ...lesson,
+          svg: lesson.svg ?? builtinIllustration(`${lesson.title} ${lesson.paragraphs.join(" ")}`, "teal"),
+        })),
+      },
+      warnings: [`Diagram generation failed for LLM model "${modelName}" (${provider}): ${error instanceof Error ? error.message : "unknown error"}. Built-in visuals were used where needed.`],
     };
   }
 }
@@ -192,7 +204,8 @@ export async function POST(req: Request) {
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
       book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000), bookTitle.trim());
     }
-    book = await ensureLessonVisuals(book);
+    const visualResult = await ensureLessonVisuals(book);
+    book = visualResult.book;
 
     const categoryName = book.category.name.trim();
     // Same find-or-create rules as prisma/seed.ts: categories by name, lessons by title.
@@ -259,6 +272,7 @@ export async function POST(req: Request) {
       created,
       skipped,
       pendingReview: true,
+      warnings: visualResult.warnings,
     });
   } catch (error) {
     console.error("Generate book error:", error);
