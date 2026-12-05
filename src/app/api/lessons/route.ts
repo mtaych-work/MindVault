@@ -31,13 +31,16 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { title, slug, categoryId, readTime, description } = await req.json();
+    const { title, slug, categoryId, readTime, description, source } = await req.json();
 
     if (!title || !categoryId) {
       return NextResponse.json(
         { error: "Title and category are required" },
         { status: 400 }
     );
+    }
+    if (typeof source === "string" && source.trim().length > 2000) {
+      return NextResponse.json({ error: "Source must be 2,000 characters or fewer" }, { status: 400 });
     }
 
     const generatedSlug = String(slug || title).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -49,6 +52,7 @@ export async function POST(req: Request) {
         categoryId,
         estimatedMinutes: Number.isFinite(Number(readTime)) && Number(readTime) > 0 ? Math.floor(Number(readTime)) : 5,
         description: description || null,
+        ...(typeof source === "string" && source.trim() ? { contents: { create: { type: "source", content: source.trim(), order: -1 } } } : {}),
       },
     });
 

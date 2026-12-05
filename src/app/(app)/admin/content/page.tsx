@@ -6,7 +6,7 @@ import { Plus, Trash2, Edit3, BookOpen, LayoutGrid } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Category = { id: string; name: string; slug: string };
-type Lesson = { id: string; title: string; slug?: string; categoryId: string; readTime?: number; estimatedMinutes?: number; isPublished?: boolean };
+type Lesson = { id: string; title: string; slug?: string; categoryId: string; readTime?: number; estimatedMinutes?: number; isPublished?: boolean; contents?: { type: string; content: string }[] };
 type FormData = {
   id?: string;
   name?: string;
@@ -14,6 +14,7 @@ type FormData = {
   slug?: string;
   categoryId?: string;
   readTime?: string | number;
+  source?: string;
 };
 
 export default function ContentPage() {
@@ -219,6 +220,7 @@ export default function ContentPage() {
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Title</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Category</th>
+                  <th className="px-6 py-3 text-sm font-semibold text-gray-600">Source</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Read Time</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Status</th>
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600 text-right">Actions</th>
@@ -238,13 +240,14 @@ export default function ContentPage() {
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {categories.find((c) => c.id === les.categoryId)?.name || "Uncategorized"}
                     </td>
+                    <td className="max-w-xs px-6 py-4 text-sm text-gray-500"><span className={les.contents?.find((item) => item.type === "source") ? "line-clamp-2" : "font-semibold text-amber-700"}>{les.contents?.find((item) => item.type === "source")?.content || "Not set"}</span></td>
                     <td className="px-6 py-4 text-sm text-gray-500">{les.estimatedMinutes ?? les.readTime ?? 5} min</td>
                     <td className="px-6 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
                     <td className="px-6 py-4 text-right">
                       <button
                         onClick={() => {
                           setFormType("lesson");
-                          setFormData({ ...les, readTime: les.estimatedMinutes });
+                          setFormData({ ...les, readTime: les.estimatedMinutes, source: les.contents?.find((item) => item.type === "source")?.content ?? "" });
                           setFormOpen(true);
                         }}
                         className="text-indigo-600 hover:text-indigo-700 mr-2"
@@ -269,7 +272,7 @@ export default function ContentPage() {
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-4">
-                {formType === "category" ? "Add Category" : "Add Lesson"}
+                {formType === "category" ? "Add Category" : formData.id ? "Edit Lesson" : "Add Lesson"}
               </h2>
               <form
                 onSubmit={
@@ -315,6 +318,18 @@ export default function ContentPage() {
 
                 {formType === "lesson" && (
                   <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Source <span className="font-normal text-gray-500">(optional)</span></label>
+                      <textarea
+                        value={formData.source || ""}
+                        onChange={(e) => setFormData({ ...formData, source: e.target.value })}
+                        rows={3}
+                        maxLength={2000}
+                        placeholder="e.g. Book: The Art of War by Sun Tzu, or a source URL"
+                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
+                      />
+                      <p className="mt-1 text-xs text-gray-500">Add or correct the source shown on this lesson and its dashboard card.</p>
+                    </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Category

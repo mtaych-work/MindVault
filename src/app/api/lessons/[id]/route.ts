@@ -81,6 +81,11 @@ export async function PATCH(
   try {
     const body = await req.json();
     const data: { title?: string; slug?: string; categoryId?: string; estimatedMinutes?: number } = {};
+    const hasSource = Object.prototype.hasOwnProperty.call(body, "source") && typeof body.source === "string";
+    const source = hasSource ? body.source.trim() as string : undefined;
+    if (source && source.length > 2000) {
+      return NextResponse.json({ error: "Source must be 2,000 characters or fewer" }, { status: 400 });
+    }
     if (typeof body.title === "string" && body.title.trim()) {
       data.title = body.title.trim();
       data.slug = body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -88,10 +93,27 @@ export async function PATCH(
     if (typeof body.categoryId === "string" && body.categoryId) data.categoryId = body.categoryId;
     const minutes = Number(body.readTime ?? body.estimatedMinutes);
     if (Number.isFinite(minutes) && minutes > 0) data.estimatedMinutes = Math.floor(minutes);
-    if (Object.keys(data).length === 0) {
+    if (Object.keys(data).length === 0 && !hasSource) {
       return NextResponse.json({ error: "No lesson changes were provided" }, { status: 400 });
     }
-    const lesson = await prisma.lesson.update({ where: { id: params.id }, data });
+    const lesson = await prisma.$transaction(async (tx) => {
+      const updated = Object.keys(data).length
+        ? await tx.lesson.update({ where: { id: params.id }, data })
+        : await tx.lesson.findUniqueOrThrow({ where: { id: params.id } });
+      if (hasSource) {
+        const existingSource = await tx.lessonContent.findFirst({ where: { lessonId: params.id, type: "source" } });
+        if (source) {
+          if (existingSource) {
+            await tx.lessonContent.update({ where: { id: existingSource.id }, data: { content: source } });
+          } else {
+            await tx.lessonContent.create({ data: { lessonId: params.id, type: "source", content: source, order: -1 } });
+          }
+        } else if (existingSource) {
+          await tx.lessonContent.delete({ where: { id: existingSource.id } });
+        }
+      }
+      return updated;
+    });
     return NextResponse.json({ lesson });
   } catch (error) {
     console.error("Update lesson error:", error);
