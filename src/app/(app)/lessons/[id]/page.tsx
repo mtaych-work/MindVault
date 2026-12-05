@@ -185,7 +185,6 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways")
     .filter((item) => item.type !== "illustration" || Boolean(lessonSupportingDiagram([item.content], lesson.category?.color)));
   const source = lesson.contents.find((c) => c.type === "source")?.content;
-  const teachingText = lesson.contents.filter((item) => item.type === "text").map((item) => item.content);
   const heroArt = builtinIllustration(lesson.title, lesson.category?.color);
   const generatedVisualMatch = lesson.contents
     .filter((item) => item.type === "visual" && isSafeSvg(item.content))
