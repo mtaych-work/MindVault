@@ -20,6 +20,13 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Admin setup
+
+1. Set `MINDVAULT_DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, and `ENCRYPTION_MASTER_KEY` in `.env` (see `.env.example`).
+2. Push the schema and seed starter content: `npm run db:push` then `npm run db:seed`.
+3. Register a user at `/register`, then promote it: `npm run db:make-admin -- you@example.com`.
+4. Sign out and back in. The **Admin** link appears in the dashboard nav, leading to `/admin` for content and LLM configuration.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

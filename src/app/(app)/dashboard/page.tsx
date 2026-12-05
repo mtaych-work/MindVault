@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -22,10 +23,21 @@ export default async function DashboardPage() {
     },
   });
 
-  const totalLessons = await prisma.lesson.count();
+  const categories = await prisma.category.findMany({
+    orderBy: { order: "asc" },
+    include: {
+      lessons: {
+        where: { isPublished: true },
+        orderBy: { order: "asc" },
+        select: { id: true, title: true, description: true, estimatedMinutes: true },
+      },
+    },
+  });
+  const totalLessons = categories.reduce((sum, c) => sum + c.lessons.length, 0);
   const completedLessons = user?.progress.filter((p) => p.completed).length || 0;
   const progressPercent =
     totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+  const isAdmin = session.user.role === "ADMIN";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -38,6 +50,11 @@ export default async function DashboardPage() {
             </div>
             <div className="flex items-center gap-4">
               <ThemeToggle />
+              {isAdmin && (
+                <Link href="/admin" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition">
+                  Admin
+                </Link>
+              )}
               <span className="text-sm text-gray-600">
                 Welcome, {user?.name || "Learner"}
               </span>
@@ -93,6 +110,42 @@ export default async function DashboardPage() {
               </div>
             </div>
           </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">Lessons</h2>
+          {categories.some((c) => c.lessons.length > 0) ? (
+            <div className="space-y-8">
+              {categories
+                .filter((c) => c.lessons.length > 0)
+                .map((c) => (
+                  <div key={c.id}>
+                    <h3 className="text-md font-semibold mb-3" style={{ color: c.color }}>
+                      {c.name}
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {c.lessons.map((l) => (
+                        <Link
+                          key={l.id}
+                          href={`/lessons/${l.id}`}
+                          className="block rounded-xl border border-gray-100 p-4 hover:border-indigo-300 transition-colors"
+                        >
+                          <p className="font-medium text-gray-900">{l.title}</p>
+                          {l.description && (
+                            <p className="text-sm text-gray-600 mt-1">{l.description}</p>
+                          )}
+                          <p className="text-xs text-gray-500 mt-2">{l.estimatedMinutes} min</p>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <p className="text-gray-500 text-center py-8">
+              No lessons yet. An admin can add content from the Admin page.
+            </p>
+          )}
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
