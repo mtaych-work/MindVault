@@ -13,6 +13,8 @@ model User {
   name      String?
   password  String
   role      String   @default("USER") // USER | ADMIN
+  interests String   @default("[]") // JSON array of preferred category ids
+  recommendationMode String @default("INTERESTS") // INTERESTS | RANDOM
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

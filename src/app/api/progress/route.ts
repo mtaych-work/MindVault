@@ -1,0 +1,31 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+
+export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  try {
+    const { lessonId } = await req.json();
+    if (typeof lessonId !== "string" || !lessonId) {
+      return NextResponse.json({ error: "Lesson id is required" }, { status: 400 });
+    }
+    const lesson = await prisma.lesson.findFirst({
+      where: { id: lessonId, isPublished: true },
+      select: { id: true },
+    });
+    if (!lesson) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
+
+    const progress = await prisma.progress.upsert({
+      where: { userId_lessonId: { userId: session.user.id, lessonId } },
+      create: { userId: session.user.id, lessonId, completed: true, completedAt: new Date() },
+      update: { completed: true, completedAt: new Date() },
+    });
+    return NextResponse.json({ progress });
+  } catch (error) {
+    console.error("Save lesson progress error:", error);
+    return NextResponse.json({ error: "Could not save lesson progress" }, { status: 500 });
+  }
+}

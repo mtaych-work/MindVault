@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, Sparkles, ArrowLeft } from "lucide-react";
+import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
@@ -35,6 +35,12 @@ interface QuizQuestion {
   correctAnswer: number;
 }
 
+interface NextLesson {
+  id: string;
+  title: string;
+  categoryName: string;
+}
+
 export default function LessonPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -43,8 +49,13 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const [activeTab, setActiveTab] = useState("content");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<{ correct: number; total: number } | null>(null);
+  const [nextLesson, setNextLesson] = useState<NextLesson | null>(null);
+  const [continuing, setContinuing] = useState(false);
+  const [continueError, setContinueError] = useState("");
 
   useEffect(() => {
+    setLoading(true);
+    setLesson(null);
     fetch(`/api/lessons/${params.id}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -53,6 +64,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
           return;
         }
         setLesson(data.lesson);
+        setNextLesson(data.nextLesson ?? null);
       })
       .catch((err) => {
         setLoadError(err instanceof Error ? err.message : "Request failed");
@@ -61,6 +73,25 @@ export default function LessonPage({ params }: { params: { id: string } }) {
         setLoading(false);
       });
   }, [params.id]);
+
+  async function finishAndContinue() {
+    if (!lesson) return;
+    setContinuing(true);
+    setContinueError("");
+    try {
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lessonId: lesson.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save your progress");
+      router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard");
+    } catch (error) {
+      setContinueError(error instanceof Error ? error.message : "Could not save your progress");
+      setContinuing(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -314,6 +345,23 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             </p>
           </div>
         )}
+
+        <section className="mt-8 overflow-hidden rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50 via-white to-emerald-50 p-6 shadow-sm dark:border-teal-300/15 dark:from-[#183b36] dark:via-[#172625] dark:to-[#1c3935] sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">Keep the momentum</p>
+              <h2 className="mt-1 text-xl font-black text-slate-900 dark:text-white">{nextLesson ? "Your next idea is ready." : "Nice work. Your session is complete."}</h2>
+              {nextLesson && <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Up next · {nextLesson.categoryName} · <span className="font-semibold">{nextLesson.title}</span></p>}
+              {continueError && <p className="mt-2 text-sm font-medium text-red-700 dark:text-red-300" role="alert">{continueError}</p>}
+            </div>
+            <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+              <button type="button" onClick={finishAndContinue} disabled={continuing} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-md transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">
+                {continuing ? "Saving progress…" : nextLesson ? "Finish & continue" : "Finish lesson"}<ArrowRight className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => router.push("/dashboard")} className="inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-white/70 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-teal-200"><Home className="h-4 w-4" /> Back to learning feed</button>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

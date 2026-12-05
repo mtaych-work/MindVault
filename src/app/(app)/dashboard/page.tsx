@@ -13,16 +13,22 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    include: {
-      progress: {
-        include: { lesson: true },
-        orderBy: { createdAt: "desc" },
-        take: 5,
+  const [user, completedProgress] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      include: {
+        progress: {
+          include: { lesson: true },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        },
       },
-    },
-  });
+    }),
+    prisma.progress.findMany({
+      where: { userId: session.user.id, completed: true },
+      select: { lessonId: true },
+    }),
+  ]);
 
   const categories = await prisma.category.findMany({
     orderBy: { order: "asc" },
@@ -41,10 +47,33 @@ export default async function DashboardPage() {
     },
   });
   const totalLessons = categories.reduce((sum, c) => sum + c.lessons.length, 0);
-  const completedLessons = user?.progress.filter((p) => p.completed).length || 0;
+  const completedLessons = completedProgress.length;
   const progressPercent =
     totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
   const isAdmin = session.user.role === "ADMIN";
+  let interestIds: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(user?.interests ?? "[]");
+    if (Array.isArray(parsed)) interestIds = parsed.filter((item): item is string => typeof item === "string");
+  } catch {
+    interestIds = [];
+  }
+  const allLessons = categories.flatMap((category) =>
+    category.lessons.map((lesson) => ({ ...lesson, categoryName: category.name, categoryColor: category.color, categoryId: category.id })),
+  );
+  const completedIds = new Set(completedProgress.map((item) => item.lessonId));
+  const interestedPool = allLessons.filter((lesson) =>
+    user?.recommendationMode === "RANDOM" || interestIds.length === 0 || interestIds.includes(lesson.categoryId),
+  );
+  const availablePool = (interestedPool.length ? interestedPool : allLessons).filter((lesson) => !completedIds.has(lesson.id));
+  const recommendationPool = availablePool.length ? availablePool : (interestedPool.length ? interestedPool : allLessons);
+  const recommendations = [...recommendationPool];
+  for (let i = recommendations.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [recommendations[i], recommendations[j]] = [recommendations[j], recommendations[i]];
+  }
+  const featuredLessons = recommendations.slice(0, 3);
+  const isRandomMode = user?.recommendationMode === "RANDOM";
 
   return (
     <div className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
@@ -62,6 +91,9 @@ export default async function DashboardPage() {
                   Admin
                 </Link>
               )}
+              <Link href="/profile" className="rounded-xl px-3 py-2 text-sm font-semibold text-gray-600 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-200">
+                Profile
+              </Link>
               <span className="text-sm text-gray-600">
                 Welcome, {user?.name || "Learner"}
               </span>
@@ -82,6 +114,18 @@ export default async function DashboardPage() {
             Welcome back, {user?.name || "Learner"}. Pick up where curiosity takes you.
           </p>
         </div>
+
+        <section className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-8">
+          <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">A fresh idea awaits</p>
+              <h2 className="mt-1 text-2xl font-black tracking-tight text-gray-900 dark:text-white">{isRandomMode ? "Surprise me" : "Picked for you"}</h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{isRandomMode ? "A random mix from across the library." : interestIds.length ? "A hand-picked mix from your favorite topics." : "Choose interests to tune these picks to you."}</p>
+            </div>
+            <Link href="/profile" className="text-sm font-bold text-teal-700 hover:text-teal-800 dark:text-teal-300 dark:hover:text-teal-200">Tune my feed →</Link>
+          </div>
+          {featuredLessons.length ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{featuredLessons.map((lesson) => <LessonCard key={lesson.id} id={lesson.id} title={lesson.title} description={lesson.description} estimatedMinutes={lesson.estimatedMinutes} categoryName={lesson.categoryName} categoryColor={lesson.categoryColor} visualSvg={lesson.contents[0]?.content ?? null} />)}</div> : <p className="rounded-2xl bg-teal-50 p-5 text-sm text-teal-900 dark:bg-teal-300/10 dark:text-teal-100">There are no lessons to recommend yet. Check back after new lessons are added.</p>}
+        </section>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
