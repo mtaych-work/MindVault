@@ -8,8 +8,6 @@ const HEX_BY_NAME: Record<string, string> = {
   blue: "#3b82f6",
   sky: "#0ea5e9",
   fuchsia: "#d946ef",
-  sky: "#0ea5e9",
-  fuchsia: "#d946ef",
   amber: "#f59e0b",
   pink: "#ec4899",
   teal: "#14b8a6",
