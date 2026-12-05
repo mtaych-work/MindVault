@@ -19,7 +19,6 @@ export default function LLMConfigPage() {
     model: "",
     apiKey: "",
   });
-  const [loading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "info" });
   const router = useRouter();
@@ -78,10 +77,6 @@ export default function LLMConfigPage() {
     } finally {
       setSaving(false);
     }
-  }
-
-  if (!config && loading === false) {
-    return null;
   }
 
   return (

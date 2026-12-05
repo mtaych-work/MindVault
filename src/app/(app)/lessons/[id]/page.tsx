@@ -32,18 +32,25 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("content");
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<{ correct: number; total: number } | null>(null);
 
   useEffect(() => {
     fetch(`/api/lessons/${params.id}`)
-      .then((res) => res.json())
-      .then((data) => {
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setLoadError(`${res.status} ${data.error ?? res.statusText}`);
+          return;
+        }
         setLesson(data.lesson);
-        setLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : "Request failed");
+      })
+      .finally(() => {
         setLoading(false);
       });
   }, [params.id]);
@@ -63,6 +70,9 @@ export default function LessonPage({ params }: { params: { id: string } }) {
           <XCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
           <h1 className="text-xl font-semibold text-slate-900">Lesson not found</h1>
           <p className="text-slate-500 mt-2">The lesson you&apos;re looking for doesn&apos;t exist.</p>
+          {loadError && (
+            <p className="text-xs text-slate-400 mt-3 font-mono break-all">Details: {loadError}</p>
+          )}
           <button
             onClick={() => router.push("/dashboard")}
             className="mt-6 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition"
