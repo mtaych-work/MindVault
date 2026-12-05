@@ -40,8 +40,10 @@ export async function PUT(req: Request) {
   try {
     const body = await req.json();
     const recommendationMode = body.recommendationMode === "RANDOM" ? "RANDOM" : "INTERESTS";
-    const submittedInterests = Array.isArray(body.interests)
-      ? [...new Set(body.interests.filter((item: unknown): item is string => typeof item === "string"))]
+    const submittedInterests: string[] = Array.isArray(body.interests)
+      ? body.interests.filter((item: unknown, index: number, values: unknown[]): item is string =>
+          typeof item === "string" && values.indexOf(item) === index,
+        )
       : [];
     const categories = await prisma.category.findMany({
       where: { id: { in: submittedInterests } },

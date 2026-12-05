@@ -139,7 +139,7 @@ async function ensureLessonVisuals(
 }
 
 function parseBook(text: string, sourceTitle: string): { category: GeneratedBook["category"]; lessons: ParsedLesson[] } {
-  const data = parseJsonLoose(text);
+  const data = parseJsonLoose<GeneratedBook>(text);
 
   if (!data.category?.name || !Array.isArray(data.lessons)) {
     throw new Error("The LLM response is missing a category or lessons.");
