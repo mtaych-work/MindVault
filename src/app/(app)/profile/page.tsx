@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Dice5, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeft, Check, Dice5, KeyRound, LockKeyhole, Sparkles, UserRound } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Category = { id: string; name: string; color: string; _count: { lessons: number } };
@@ -16,6 +16,11 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   useEffect(() => {
     fetch("/api/profile")
@@ -53,6 +58,33 @@ export default function ProfilePage() {
       setMessage(error instanceof Error ? error.message : "Could not save preferences");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function changePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordMessage(null);
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ text: "The new passwords do not match.", error: true });
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      const response = await fetch("/api/profile/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update your password");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage({ text: data.message || "Password updated successfully.", error: false });
+    } catch (error) {
+      setPasswordMessage({ text: error instanceof Error ? error.message : "Could not update your password", error: true });
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -105,6 +137,24 @@ export default function ProfilePage() {
               </div>
             </>
           )}
+        </section>
+
+        <section className="mt-6 rounded-[2rem] border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-9">
+          <div className="mb-6 flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-300/15 dark:text-violet-200"><LockKeyhole className="h-5 w-5" /></span>
+            <div><h2 className="text-xl font-black tracking-tight text-gray-900 dark:text-white">Change password</h2><p className="mt-1 text-sm text-gray-600 dark:text-slate-300">Enter your current password, then choose a new one.</p></div>
+          </div>
+          <form onSubmit={changePassword} className="max-w-xl space-y-4">
+            <div><label htmlFor="current-password" className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-slate-200">Current password</label><input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" /></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><label htmlFor="new-password" className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-slate-200">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={6} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" /></div>
+              <div><label htmlFor="confirm-password" className="mb-1.5 block text-sm font-semibold text-gray-700 dark:text-slate-200">Confirm new password</label><input id="confirm-password" type="password" autoComplete="new-password" minLength={6} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white" /></div>
+            </div>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className={`min-h-5 text-sm ${passwordMessage?.error ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}`} role="status" aria-live="polite">{passwordMessage?.text}</p>
+              <button type="submit" disabled={passwordSaving || !currentPassword || !newPassword || !confirmPassword} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950 dark:hover:bg-violet-200"><KeyRound className="h-4 w-4" />{passwordSaving ? "Updating…" : "Update password"}</button>
+            </div>
+          </form>
         </section>
       </div>
     </main>

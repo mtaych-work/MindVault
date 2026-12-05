@@ -81,7 +81,7 @@ export async function POST(req: Request) {
       if (!models.length) {
         return NextResponse.json({ ok: false, models, attempts: [], error: "The provider did not return any models to check. Verify the API key and provider URL." });
       }
-      const candidates = [...new Set([model, ...models].filter((candidate): candidate is string => Boolean(candidate && models.includes(candidate))))].slice(0, 8);
+      const candidates = Array.from(new Set([model, ...models].filter((candidate): candidate is string => Boolean(candidate && models.includes(candidate))))).slice(0, 8);
       const attempts: Array<{ model: string; ok: boolean; message: string }> = [];
       for (const candidate of candidates) {
         const check = await probeModel(baseUrl, apiKey, candidate, 12_000);
