@@ -312,14 +312,14 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
 
 
         {/* Tabs */}
-        <div className="flex gap-1 mb-6 border-b border-slate-200">
+        <div className="flex gap-1 mb-6 border-b border-slate-200 dark:border-white/10">
           <button
             onClick={() => setActiveTab("content")}
             className={cn(
               "px-4 py-3 text-sm font-medium transition-colors border-b-2",
               activeTab === "content"
-                ? "border-indigo-600 text-indigo-600 bg-indigo-50"
-                : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+                ? "border-indigo-600 text-indigo-600 bg-indigo-50 dark:border-indigo-300 dark:text-indigo-200 dark:bg-indigo-300/10"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-white/5"
             )}
           >
             Content
@@ -344,7 +344,7 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
                 "px-4 py-3 text-sm font-medium transition-colors border-b-2",
                 activeTab === "quiz"
                   ? "border-indigo-600 text-indigo-600 bg-indigo-50"
-                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-white/5"
               )}
             >
               Quiz ({questions.length})
@@ -361,7 +361,7 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
                 <div key={item.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 dark:bg-slate-800 dark:border-white/10">
                 {item.type === "text" && (
                   <>
-                    <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed whitespace-pre-line">{item.content}</div>
+                    <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed whitespace-pre-line dark:text-slate-200">{item.content}</div>
                     {(inlineDiagram || (generatedVisual && item.id === generatedVisualAnchorId)) && (
                       <figure className="mt-6 border-t border-slate-100 pt-5 dark:border-white/10">
                         <img
@@ -411,8 +411,8 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
         {activeTab === "quiz" && questions.length > 0 && (
           <div className="space-y-4">
             {questions.map((q) => (
-              <div key={q.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-                <p className="font-semibold text-slate-800 mb-4">{q.question}</p>
+              <div key={q.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 dark:bg-slate-800 dark:border-white/10">
+                <p className="font-semibold text-slate-800 mb-4 dark:text-slate-100">{q.question}</p>
                 <div className="space-y-2">
                   {q.options.map((opt, i) => (
                     <button
@@ -423,8 +423,8 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
                       className={cn(
                         "w-full text-left px-4 py-3 rounded-xl border transition-all text-sm",
                         quizAnswers[q.id] === i
-                          ? "border-indigo-600 bg-indigo-50 text-indigo-700 font-medium"
-                          : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                          ? "border-indigo-600 bg-indigo-50 text-indigo-700 font-medium dark:border-indigo-300 dark:bg-indigo-300/10 dark:text-indigo-200"
+                          : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:border-white/20 dark:hover:bg-white/5"
                       )}
                     >
                       {opt}
@@ -446,7 +446,7 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
         )}
 
         {quizResult && (
-          <div className="mt-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center">
+          <div className="mt-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center dark:bg-slate-800 dark:border-white/10">
             <div className={`mb-4 h-12 w-12 rounded-full flex items-center justify-center mx-auto ${
               quizResult.correct === quizResult.total
                 ? "bg-green-100 text-green-600"
@@ -458,12 +458,12 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
                 <Sparkles className="h-6 w-6" />
               )}
             </div>
-            <h2 className="text-xl font-bold text-slate-900 mb-2">
+            <h2 className="text-xl font-bold text-slate-900 mb-2 dark:text-white">
               {quizResult.correct === quizResult.total
                 ? "Perfect score!"
                 : "Great effort!"}
             </h2>
-            <p className="text-slate-600">
+            <p className="text-slate-600 dark:text-slate-300">
               {quizResult.correct} of {quizResult.total} correct
             </p>
           </div>
