@@ -57,11 +57,21 @@ const SVG_LABEL_STOPWORDS = new Set(["about", "after", "before", "from", "into",
 
 /** Reject crowded generated labels before a diagram reaches a lesson. */
 export function hasReadableSvgText(svg: string): boolean {
+  const viewBox = svg.match(/\bviewBox\s*=\s*['"]\s*(-?[\d.]+)[ ,]+(-?[\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/i);
+  if (!viewBox) return false;
+  const [, minXText, minYText, widthText, heightText] = viewBox;
+  const minX = Number(minXText), minY = Number(minYText), maxX = minX + Number(widthText), maxY = minY + Number(heightText);
+  const rects = Array.from(svg.matchAll(/<rect\b([^>]*)\/?\s*>/gi), (match) => {
+    const attrs = match[1];
+    const number = (name: string) => Number(attrs.match(new RegExp(`\\b${name}\\s*=\\s*['"]([\\d.-]+)`, "i"))?.[1]);
+    return { x: number("x"), y: number("y"), width: number("width"), height: number("height") };
+  }).filter((rect) => Object.values(rect).every(Number.isFinite));
   const textNodes = Array.from(svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/gi));
   if (textNodes.length < 2 || textNodes.length > 8) return false;
+  const textBounds: Array<{ left: number; top: number; right: number; bottom: number }> = [];
   for (const [, attributes, content] of textNodes) {
-    const x = Number(attributes.match(/\bx\s*=\s*['"]([\d.]+)/i)?.[1]);
-    const y = Number(attributes.match(/\by\s*=\s*['"]([\d.]+)/i)?.[1]);
+    const x = Number(attributes.match(/\bx\s*=\s*['"](-?[\d.]+)/i)?.[1]);
+    const y = Number(attributes.match(/\by\s*=\s*['"](-?[\d.]+)/i)?.[1]);
     const fontSize = Number(attributes.match(/\bfont-size\s*=\s*['"]([\d.]+)/i)?.[1] ?? 12);
     if (!Number.isFinite(x) || !Number.isFinite(y) || fontSize < 9 || fontSize > 32) return false;
     const tspans = Array.from(content.matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/gi), (match) => match[1]);
@@ -69,6 +79,23 @@ export function hasReadableSvgText(svg: string): boolean {
       .map((line) => line.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|apos);/g, "x").trim())
       .filter(Boolean);
     if (lines.some((line) => line.length > 30 || line.split(/\s+/).length > 5)) return false;
+    const lineWidths = lines.map((line) => Math.max(fontSize, line.length * fontSize * 0.58));
+    const widest = Math.max(...lineWidths);
+    const anchor = attributes.match(/\btext-anchor\s*=\s*['"](middle|end|start)['"]/i)?.[1]?.toLowerCase() ?? "start";
+    const left = anchor === "middle" ? x - widest / 2 : anchor === "end" ? x - widest : x;
+    const right = left + widest;
+    const top = y - fontSize;
+    const bottom = y + Math.max(0, lines.length - 1) * fontSize * 1.2 + fontSize * 0.25;
+    if (left < minX + 4 || right > maxX - 4 || top < minY + 4 || bottom > maxY - 4) return false;
+    const containingRect = rects
+      .filter((rect) => x >= rect.x && x <= rect.x + rect.width && y - fontSize / 2 >= rect.y && y <= rect.y + rect.height)
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+    if (containingRect && (left < containingRect.x + 8 || right > containingRect.x + containingRect.width - 8 || top < containingRect.y + 8 || bottom > containingRect.y + containingRect.height - 8)) return false;
+    textBounds.push({ left, right, top, bottom });
+  }
+  for (let i = 0; i < textBounds.length; i++) for (let j = i + 1; j < textBounds.length; j++) {
+    const a = textBounds[i], b = textBounds[j];
+    if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) return false;
   }
   return true;
 }
@@ -105,16 +132,25 @@ function escapeXml(value: string): string {
 function svgLines(value: string, maxLength: number): string[] {
   const words = value.split(/\s+/);
   const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (next.length > maxLength && line) {
-      lines.push(line);
-      line = word;
-    } else line = next;
-    if (lines.length === 1 && line.length > maxLength) line = `${line.slice(0, maxLength - 1)}…`;
+  let index = 0;
+  while (index < words.length && lines.length < 2) {
+    let line = "";
+    while (index < words.length) {
+      const word = words[index];
+      const next = line ? `${line} ${word}` : word;
+      if (next.length > maxLength && line) break;
+      line = word.length > maxLength ? `${word.slice(0, maxLength - 1)}…` : next;
+      index += 1;
+      if (line.endsWith("…")) break;
+    }
+    if (line) lines.push(line);
+    if (index < words.length && lines.length === 2) {
+      const remainingWords = lines[1].split(/\s+/);
+      while (remainingWords.length > 1 && remainingWords.join(" ").length > maxLength - 1) remainingWords.pop();
+      const last = remainingWords.join(" ");
+      lines[1] = `${last.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`;
+    }
   }
-  if (line && lines.length < 2) lines.push(line.length > maxLength ? `${line.slice(0, maxLength - 1)}…` : line);
   return lines;
 }
 
@@ -139,19 +175,19 @@ export function lessonSupportingDiagram(teachingText: string[], colorName: strin
     const height = 78 + steps.length * 66;
     const stepCards = steps.map((step, index) => {
       const y = 62 + index * 66;
-      const lines = svgLines(step, 36).map((line, lineIndex) => `<tspan x="184" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
+      const lines = svgLines(step, 30).map((line, lineIndex) => `<tspan x="82" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
       const connector = index < steps.length - 1 ? `<path d="M180 ${y + 51}v12m-5-5 5 5 5-5" fill="none" stroke="${color}" stroke-opacity=".65" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : "";
       return `<g><rect x="34" y="${y}" width="292" height="52" rx="15" fill="#fff" stroke="${color}" stroke-opacity=".24" stroke-width="2"/><circle cx="59" cy="${y + 26}" r="13" fill="${color}"/><text x="59" y="${y + 30}" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#fff">${index + 1}</text><text x="82" y="${y + (lines.includes("dy=\"15\"") ? 22 : 30)}" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${lines}</text></g>${connector}`;
     }).join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${height}" role="img"><defs><linearGradient id="flowbg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity=".035"/></linearGradient></defs><rect width="360" height="${height}" rx="22" fill="url(#flowbg)"/><text x="180" y="36" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">HOW IT WORKS</text>${stepCards}</svg>`;
   }
 
-  const comparison = fullText.match(/(.{3,65}?)\s+(?:whereas|compared with|in contrast to|rather than|versus|vs\.?)\s+(.{3,65}?)(?:[.!?;]|$)/i);
+  const comparison = fullText.match(/(?:^|[.!?]\s*)(.{1,100}?)\s+(?:whereas|compared with|in contrast to|rather than|versus|vs\.?)\s+(.{1,100}?)(?=[.!?]|$)/i);
   if (comparison) {
     const sides = [comparison[1].trim(), comparison[2].trim()];
     const blocks = sides.map((side, index) => {
       const x = index ? 188 : 18;
-      const sideLines = svgLines(side, 27).map((line, lineIndex) => `<tspan x="${x + 77}" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
+      const sideLines = svgLines(side, 20).map((line, lineIndex) => `<tspan x="${x + 77}" dy="${lineIndex ? 15 : 0}">${escapeXml(line)}</tspan>`).join("");
       return `<rect x="${x}" y="88" width="154" height="144" rx="18" fill="#fff" stroke="${color}" stroke-opacity=".26" stroke-width="2"/><text x="${x + 77}" y="116" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1" fill="${color}">OPTION ${index + 1}</text><text x="${x + 77}" y="154" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${sideLines}</text>`;
     }).join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 252" role="img"><rect width="360" height="252" rx="22" fill="${color}" fill-opacity=".08"/><text x="180" y="40" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.3" fill="${color}">COMPARE THE IDEAS</text>${blocks}<circle cx="180" cy="68" r="13" fill="${color}"/><text x="180" y="72" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#fff">VS</text></svg>`;
@@ -162,7 +198,8 @@ export function lessonSupportingDiagram(teachingText: string[], colorName: strin
   if (portions.length >= 2 && portions.length <= 5 && portions.reduce((sum, item) => sum + item.value, 0) === 100) {
     const rows = portions.map((portion, index) => {
       const y = 83 + index * 47;
-      const label = escapeXml(portion.label.replace(/\s+/g, " "));
+      const normalizedLabel = portion.label.replace(/\s+/g, " ").trim();
+      const label = escapeXml(normalizedLabel.length > 20 ? `${normalizedLabel.slice(0, 19).trimEnd()}…` : normalizedLabel);
       return `<text x="34" y="${y}" font-family="Arial,sans-serif" font-size="11" font-weight="600" fill="#243b37">${label} · ${portion.value}%</text><rect x="34" y="${y + 9}" width="292" height="14" rx="7" fill="${color}" fill-opacity=".12"/><rect x="34" y="${y + 9}" width="${292 * portion.value / 100}" height="14" rx="7" fill="${color}" fill-opacity="${0.5 + index * 0.1}"/>`;
     }).join("");
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 ${104 + portions.length * 47}" role="img"><rect width="360" height="${104 + portions.length * 47}" rx="22" fill="${color}" fill-opacity=".08"/><text x="34" y="47" font-family="Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.2" fill="${color}">HOW THE WHOLE IS DIVIDED</text>${rows}</svg>`;
