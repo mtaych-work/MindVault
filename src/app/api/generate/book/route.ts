@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { callActiveLLM } from "@/lib/llm";
 import { jsonrepair } from "jsonrepair";
+import { isSafeSvg } from "@/lib/presentation";
 
 type GeneratedQuiz = { question: string; options: string[]; correctAnswer: number };
 type GeneratedLesson = {
@@ -12,6 +13,15 @@ type GeneratedLesson = {
   estimatedMinutes?: number;
   paragraphs: string[];
   quiz?: GeneratedQuiz[];
+  visual?: { svg?: unknown };
+};
+type ParsedLesson = {
+  title: string;
+  description?: string;
+  estimatedMinutes?: number;
+  paragraphs: string[];
+  quiz: GeneratedQuiz[];
+  svg: string | null;
 };
 type GeneratedBook = {
   category: { name: string; slug?: string };
@@ -34,11 +44,13 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
       "paragraphs": ["Short, clear paragraph", "Another paragraph"],
       "quiz": [
         { "question": "Question text", "options": ["A", "B", "C", "D"], "correctAnswer": 0 }
-      ]
+      ],
+      "visual": { "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" }
     }
   ]
 }
-Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.`;
+Create 5 lessons. Each lesson has 2-4 short paragraphs (2-5 minutes read) and 1 quiz question for about half of the lessons; omit "quiz" for the others. correctAnswer is the zero-based index of the correct option.
+"visual" is optional. When included, "svg" is a single simple flat diagram that explains the lesson's key idea: viewBox 0 0 320 180, bold vibrant fills, at most 6 short text labels of 3 words or fewer, no scripts, no external images, under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
 
 function slugify(value: string): string {
   return value
@@ -78,7 +90,7 @@ function parseJsonLoose(text: string): GeneratedBook {
   }
 }
 
-function parseBook(text: string): GeneratedBook {
+function parseBook(text: string): { category: GeneratedBook["category"]; lessons: ParsedLesson[] } {
   const data = parseJsonLoose(text);
 
   if (!data.category?.name || !Array.isArray(data.lessons)) {
@@ -89,11 +101,15 @@ function parseBook(text: string): GeneratedBook {
   const lessons = data.lessons
     .filter((l) => l && typeof l.title === "string" && l.title.trim() !== "")
     .map((l) => ({
-      ...l,
+      title: l.title,
+      description: typeof l.description === "string" ? l.description : undefined,
+      estimatedMinutes: typeof l.estimatedMinutes === "number" ? l.estimatedMinutes : undefined,
       paragraphs: Array.isArray(l.paragraphs)
         ? l.paragraphs.filter((p): p is string => typeof p === "string" && p.trim() !== "")
         : [],
       quiz: Array.isArray(l.quiz) ? l.quiz.filter((q) => q && isValidQuiz(q)) : [],
+      svg:
+        typeof l.visual?.svg === "string" && isSafeSvg(l.visual.svg) ? l.visual.svg.trim() : null,
     }))
     .filter((l) => l.paragraphs.length > 0)
     .slice(0, MAX_LESSONS);
@@ -117,14 +133,15 @@ export async function POST(req: Request) {
     }
 
     const userPrompt = `Book title: ${bookTitle.trim()}`;
-    let book: GeneratedBook;
+    let book: ReturnType<typeof parseBook>;
     try {
-      book = parseBook(await callActiveLLM(systemPrompt, userPrompt));
+      // Lessons include SVG diagrams, so allow a longer reply than the default.
+      book = parseBook(await callActiveLLM(systemPrompt, userPrompt, 8000));
     } catch (firstError) {
       if (!(firstError instanceof SyntaxError)) throw firstError;
       // The model produced invalid JSON; ask once more and point out the problem.
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
-      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt));
+      book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 8000));
     }
 
     const categoryName = book.category.name.trim();
@@ -164,6 +181,7 @@ export async function POST(req: Request) {
           isPublished: true,
           contents: {
             create: [
+              ...(item.svg ? [{ type: "visual", content: item.svg, order: 0 }] : []),
               ...item.paragraphs.map((p, i) => ({
                 type: "text",
                 content: p,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import prisma from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import LessonCard from "@/components/LessonCard";
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
 
@@ -29,7 +30,13 @@ export default async function DashboardPage() {
       lessons: {
         where: { isPublished: true },
         orderBy: { order: "asc" },
-        select: { id: true, title: true, description: true, estimatedMinutes: true },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          estimatedMinutes: true,
+          contents: { where: { type: "visual" }, select: { content: true }, take: 1 },
+        },
       },
     },
   });
@@ -67,10 +74,10 @@ export default async function DashboardPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-600 mt-1">
-            Continue your microlearning journey
+        <div className="mb-8 rounded-3xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-6 sm:p-8 text-white shadow-lg">
+          <h1 className="text-3xl font-extrabold tracking-tight">Dashboard</h1>
+          <p className="text-white/90 mt-1">
+            Learn something new in minutes. Continue your microlearning journey.
           </p>
         </div>
 
@@ -115,32 +122,35 @@ export default async function DashboardPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Lessons</h2>
           {categories.some((c) => c.lessons.length > 0) ? (
-            <div className="space-y-8">
+            <div className="space-y-10">
               {categories
                 .filter((c) => c.lessons.length > 0)
                 .map((c) => (
-                  <div key={c.id}>
-                    <h3 className="text-md font-semibold mb-3" style={{ color: c.color }}>
+                  <section key={c.id}>
+                    <span
+                      className="inline-block rounded-full px-3 py-1 text-sm font-bold text-white mb-4 shadow-sm"
+                      style={{ backgroundColor: c.color }}
+                    >
                       {c.name}
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                       {c.lessons.map((l) => (
-                        <Link
+                        <LessonCard
                           key={l.id}
-                          href={`/lessons/${l.id}`}
-                          className="block rounded-xl border border-gray-100 p-4 hover:border-indigo-300 transition-colors"
-                        >
-                          <p className="font-medium text-gray-900">{l.title}</p>
-                          {l.description && (
-                            <p className="text-sm text-gray-600 mt-1">{l.description}</p>
-                          )}
-                          <p className="text-xs text-gray-500 mt-2">{l.estimatedMinutes} min</p>
-                        </Link>
+                          id={l.id}
+                          title={l.title}
+                          description={l.description}
+                          estimatedMinutes={l.estimatedMinutes}
+                          categoryName={c.name}
+                          categoryColor={c.color}
+                          visualSvg={l.contents[0]?.content ?? null}
+                        />
                       ))}
                     </div>
-                  </div>
+                  </section>
                 ))}
             </div>
+
           ) : (
             <p className="text-gray-500 text-center py-8">
               No lessons yet. An admin can add content from the Admin page.

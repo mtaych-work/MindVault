@@ -5,13 +5,20 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle, Sparkles, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import {
+  builtinIllustration,
+  colorHex,
+  deriveTags,
+  isSafeSvg,
+  svgDataUrl,
+} from "@/lib/presentation";
 
 interface Lesson {
   id: string;
   title: string;
   slug: string;
   description: string | null;
-  category: { name: string } | null;
+  category: { name: string; color?: string | null } | null;
   estimatedMinutes: number | null;
   contents: Array<{
     id: string;
@@ -109,7 +116,14 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     setQuizResult({ correct, total: questions.length });
   };
 
-  const contentItems = lesson.contents.filter((c) => c.type !== "quiz");
+  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual");
+  const categoryName = lesson.category?.name || "General";
+  const heroColor = colorHex(lesson.category?.color);
+  const generatedVisual = contentItems.find((c) => c.type === "visual" && isSafeSvg(c.content));
+  const heroArt = generatedVisual
+    ? generatedVisual.content
+    : builtinIllustration(lesson.title, lesson.category?.color);
+  const heroTags = deriveTags(categoryName, lesson.title);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-50 via-purple-50 to-slate-50">
@@ -138,20 +152,47 @@ export default function LessonPage({ params }: { params: { id: string } }) {
 
       <main className="max-w-3xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         {/* Lesson header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">
-              {lesson.category?.name || "General"}
-            </span>
-            <span className="text-xs font-medium text-slate-400">
-              {lesson.estimatedMinutes} min read
-            </span>
+        <div className="mb-8 overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10">
+          <div
+            className="flex items-center justify-center p-6"
+            style={{ background: `linear-gradient(135deg, ${heroColor}26, ${heroColor}66)` }}
+          >
+            <img
+              src={svgDataUrl(heroArt)}
+              alt=""
+              className="h-48 w-full max-w-md object-contain"
+            />
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">{lesson.title}</h1>
-          {lesson.description && (
-            <p className="text-slate-600 text-lg">{lesson.description}</p>
-          )}
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <span
+                className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold text-white shadow-sm"
+                style={{ backgroundColor: heroColor }}
+              >
+                {lesson.category?.name || "General"}
+              </span>
+              {heroTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  style={{ backgroundColor: `${heroColor}1a`, color: heroColor }}
+                >
+                  #{tag}
+                </span>
+              ))}
+              <span className="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400">
+                {lesson.estimatedMinutes} min read
+              </span>
+            </div>
+            <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 tracking-tight">
+              {lesson.title}
+            </h1>
+            {lesson.description && (
+              <p className="text-slate-600 dark:text-slate-300 text-lg">{lesson.description}</p>
+            )}
+          </div>
         </div>
+
 
         {/* Tabs */}
         <div className="flex gap-1 mb-6 border-b border-slate-200">
@@ -196,12 +237,12 @@ export default function LessonPage({ params }: { params: { id: string } }) {
                 )}
                 {item.type === "illustration" && (
                   <div className="flex flex-col items-center gap-4">
-                    <div className="w-full max-w-md bg-slate-50 rounded-xl border border-slate-200 p-4">
-                      <div className="text-slate-400 text-sm italic mb-2">
-                        {item.content}
-                      </div>
-                    </div>
-                    <Sparkles className="h-5 w-5 text-indigo-400 animate-pulse" />
+                    <img
+                      src={svgDataUrl(builtinIllustration(`${lesson.title}${item.id}`, lesson.category?.color))}
+                      alt=""
+                      className="mx-auto h-auto w-full max-w-md"
+                    />
+                    <p className="text-center text-slate-500 dark:text-slate-400 italic">{item.content}</p>
                   </div>
                 )}
               </div>
