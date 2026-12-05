@@ -47,18 +47,18 @@ export default async function DashboardPage() {
   const isAdmin = session.user.role === "ADMIN";
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white border-b border-gray-200">
+    <div className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
+      <nav className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:bg-[#172625]/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <div className="flex items-center gap-2">
-              <span className="text-2xl">🧠</span>
-              <span className="font-bold text-xl text-gray-900">MindVault</span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-lg text-white shadow-md">🧠</span>
+              <span className="font-extrabold text-xl tracking-tight text-gray-900">Mind<span className="text-teal-700 dark:text-teal-300">Vault</span></span>
             </div>
             <div className="flex items-center gap-4">
               <ThemeToggle />
               {isAdmin && (
-                <Link href="/admin" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition">
+                <Link href="/admin" className="text-sm font-semibold text-teal-700 transition hover:text-teal-800 dark:text-teal-300 dark:hover:text-teal-200">
                   Admin
                 </Link>
               )}
@@ -74,27 +74,29 @@ export default async function DashboardPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8 rounded-3xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 p-6 sm:p-8 text-white shadow-lg">
-          <h1 className="text-3xl font-extrabold tracking-tight">Dashboard</h1>
-          <p className="text-white/90 mt-1">
-            Learn something new in minutes. Continue your microlearning journey.
+          <div className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-r from-teal-800 via-emerald-700 to-cyan-800 p-6 text-white shadow-xl shadow-teal-950/10 dark:from-[#124d47] dark:via-[#176b61] dark:to-[#155477] sm:p-9">
+          <div className="absolute -right-8 -top-24 h-64 w-64 rounded-full border-[36px] border-white/10" />
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-teal-100">Your learning space</p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">A little progress, every day.</h1>
+          <p className="mt-2 max-w-xl text-white/85">
+            Welcome back, {user?.name || "Learner"}. Pick up where curiosity takes you.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-500">Total Lessons</p>
                 <p className="text-2xl font-bold text-gray-900">{totalLessons}</p>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600">
+              <div className="w-12 h-12 rounded-xl bg-cyan-100 flex items-center justify-center text-cyan-700 dark:bg-cyan-300/15 dark:text-cyan-200">
                 <span className="text-xl">📚</span>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-500">Completed</p>
@@ -106,20 +108,20 @@ export default async function DashboardPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-800">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-gray-500">Progress</p>
                 <p className="text-2xl font-bold text-gray-900">{progressPercent}%</p>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center text-purple-600">
+              <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 dark:bg-amber-300/15 dark:text-amber-200">
                 <span className="text-xl">🎯</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
+        <div className="mb-8 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:bg-slate-800 sm:p-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Lessons</h2>
           {categories.some((c) => c.lessons.length > 0) ? (
             <div className="space-y-10">
@@ -158,14 +160,14 @@ export default async function DashboardPage() {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+        <div className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm dark:bg-slate-800 sm:p-8">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h2>
           {user?.progress.length ? (
             <div className="space-y-4">
               {user.progress.map((p) => (
                 <div key={p.id} className="flex items-center justify-between py-3 border-b border-gray-50 last:border-0">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <div className="w-10 h-10 rounded-full bg-teal-100 flex items-center justify-center text-teal-700 dark:bg-teal-300/15 dark:text-teal-200">
                       <span className="text-sm">📖</span>
                     </div>
                     <div>
@@ -179,7 +181,7 @@ export default async function DashboardPage() {
                     "text-xs font-medium px-2 py-1 rounded-full",
                     p.completed
                       ? "bg-green-100 text-green-700"
-                      : "bg-indigo-100 text-indigo-700"
+                      : "bg-teal-100 text-teal-800 dark:bg-teal-300/15 dark:text-teal-200"
                   )}>
                     {p.completed ? "Done" : "Continue"}
                   </span>
