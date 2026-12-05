@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home, BookOpen, Bookmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -54,6 +54,8 @@ interface LearningPathProgress {
 
 export default function LessonPage({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathId = searchParams.get("path");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,7 +73,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   useEffect(() => {
     setLoading(true);
     setLesson(null);
-    fetch(`/api/lessons/${params.id}`)
+    fetch(`/api/lessons/${params.id}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -90,7 +92,11 @@ export default function LessonPage({ params }: { params: { id: string } }) {
       .finally(() => {
         setLoading(false);
       });
-  }, [params.id]);
+  }, [params.id, pathId]);
+
+  function lessonHref(lessonId: string) {
+    return `/lessons/${lessonId}${pathId ? `?path=${encodeURIComponent(pathId)}` : ""}`;
+  }
 
   async function finishAndContinue() {
     if (!lesson) return;
@@ -109,7 +115,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
         setShowBrainBreak(true);
         setContinuing(false);
       } else {
-        router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard");
+        router.push(nextLesson ? lessonHref(nextLesson.id) : "/dashboard");
       }
     } catch (error) {
       setContinueError(error instanceof Error ? error.message : "Could not save your progress");
@@ -469,7 +475,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
           </div>
         </section>
       </main>
-      {showBrainBreak && <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-3xl py-6"><QuickChallenge challenges={quickChallenges} onContinue={() => router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard")} onDisable={() => { window.localStorage.setItem("mindvault-brain-breaks", "disabled"); router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard"); }} /></div></div>}
+      {showBrainBreak && <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-3xl py-6"><QuickChallenge challenges={quickChallenges} onContinue={() => router.push(nextLesson ? lessonHref(nextLesson.id) : "/dashboard")} onDisable={() => { window.localStorage.setItem("mindvault-brain-breaks", "disabled"); router.push(nextLesson ? lessonHref(nextLesson.id) : "/dashboard"); }} /></div></div>}
     </div>
   );
 }

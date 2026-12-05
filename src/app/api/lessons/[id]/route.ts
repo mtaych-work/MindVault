@@ -49,6 +49,7 @@ export async function GET(
       title: true,
       categoryId: true,
       order: true,
+      createdAt: true,
       category: { select: { name: true } },
       contents: { where: { type: "quiz" }, select: { id: true, content: true }, take: 1 },
     },
@@ -62,13 +63,23 @@ export async function GET(
   const uncompleted = eligibleOthers.filter((candidate) => !completedIds.has(candidate.id));
   let nextPool = uncompleted.length ? uncompleted : eligibleOthers;
 
+  const requestedPathId = new URL(req.url).searchParams.get("path");
+  const pathLessons = requestedPathId === lesson.categoryId
+    ? lessons.filter((candidate) => candidate.categoryId === requestedPathId)
+    : [];
+  const isContinuingPath = pathLessons.length > 0;
+  const pathIndex = pathLessons.findIndex((candidate) => candidate.id === lesson.id);
+  const pathNext = isContinuingPath && pathIndex >= 0 ? pathLessons[pathIndex + 1] ?? null : null;
+
   if (user?.recommendationMode !== "RANDOM") {
     const sameTopicNext = nextPool.find((candidate) =>
       candidate.categoryId === lesson.categoryId && candidate.order > lesson.order,
     );
     if (sameTopicNext) nextPool = [sameTopicNext];
   }
-  const nextLesson = nextPool.length ? nextPool[Math.floor(Math.random() * nextPool.length)] : null;
+  const nextLesson = isContinuingPath
+    ? pathNext
+    : nextPool.length ? nextPool[Math.floor(Math.random() * nextPool.length)] : null;
   const learningPath = lessons.filter((candidate) => candidate.categoryId === lesson.categoryId);
   const quickChallenges = eligibleOthers.flatMap((candidate) => {
     const quizContent = candidate.contents[0];
