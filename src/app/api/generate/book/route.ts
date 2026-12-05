@@ -307,8 +307,21 @@ export async function POST(req: Request) {
       const retryPrompt = `${userPrompt}\n\nYour previous reply was not valid JSON (${firstError.message}). Reply again with ONLY valid JSON in the required shape.`;
       book = parseBook(await callActiveLLM(systemPrompt, retryPrompt, 12_000), labels);
     }
+    if (book.lessons.length < lessonCount) {
+      const completenessPrompt = `${userPrompt}\n\nCompleteness correction: your previous response contained only ${book.lessons.length} usable lesson(s), but ${lessonCount} were requested. Return a complete replacement JSON object with exactly ${lessonCount} lessons. Cover distinct major points, avoid repeating the existing ideas, and keep every lesson within the required schema and visual requirements.`;
+      try {
+        const completed = parseBook(await callActiveLLM(systemPrompt, completenessPrompt, 12_000), labels);
+        if (completed.lessons.length > book.lessons.length) book = completed;
+      } catch (error) {
+        console.warn("Could not complete the requested lesson count:", error);
+      }
+    }
     const visualResult = await ensureLessonVisuals(book);
     book = visualResult.book;
+    const warnings = [...visualResult.warnings];
+    if (book.lessons.length < lessonCount) {
+      warnings.push(`The LLM returned ${book.lessons.length} usable lesson(s) out of ${lessonCount} requested, even after a retry. Add more source notes or try a different model for broader coverage.`);
+    }
 
     const categoryName = book.category.name.trim();
     // Same find-or-create rules as prisma/seed.ts: categories by name, lessons by title.
@@ -375,7 +388,7 @@ export async function POST(req: Request) {
       created,
       skipped,
       pendingReview: true,
-      warnings: visualResult.warnings,
+      warnings,
     });
   } catch (error) {
     console.error("Generate book error:", error);
