@@ -43,17 +43,25 @@ export async function GET(
     interests = [];
   }
   const lessons = await prisma.lesson.findMany({
-    where: { isPublished: true, id: { not: lesson.id } },
+    where: { isPublished: true },
     orderBy: [{ categoryId: "asc" }, { order: "asc" }, { createdAt: "asc" }],
-    select: { id: true, title: true, categoryId: true, order: true, category: { select: { name: true } } },
+    select: {
+      id: true,
+      title: true,
+      categoryId: true,
+      order: true,
+      category: { select: { name: true } },
+      contents: { where: { type: "quiz" }, select: { id: true, content: true }, take: 1 },
+    },
   });
   const preferred = user?.recommendationMode === "RANDOM" || interests.length === 0
     ? lessons
     : lessons.filter((candidate) => interests.includes(candidate.categoryId));
   const eligible = preferred.length ? preferred : lessons;
   const completedIds = new Set(completed.map((item) => item.lessonId));
-  const uncompleted = eligible.filter((candidate) => !completedIds.has(candidate.id));
-  let nextPool = uncompleted.length ? uncompleted : eligible;
+  const eligibleOthers = eligible.filter((candidate) => candidate.id !== lesson.id);
+  const uncompleted = eligibleOthers.filter((candidate) => !completedIds.has(candidate.id));
+  let nextPool = uncompleted.length ? uncompleted : eligibleOthers;
 
   if (user?.recommendationMode !== "RANDOM") {
     const sameTopicNext = nextPool.find((candidate) =>
@@ -62,10 +70,34 @@ export async function GET(
     if (sameTopicNext) nextPool = [sameTopicNext];
   }
   const nextLesson = nextPool.length ? nextPool[Math.floor(Math.random() * nextPool.length)] : null;
+  const learningPath = lessons.filter((candidate) => candidate.categoryId === lesson.categoryId);
+  const quickChallenges = eligibleOthers.flatMap((candidate) => {
+    const quizContent = candidate.contents[0];
+    if (!quizContent) return [];
+    try {
+      const quiz = JSON.parse(quizContent.content) as { question?: string; options?: unknown; correctAnswer?: number };
+      if (typeof quiz.question !== "string" || !Array.isArray(quiz.options) || !quiz.options.every((option) => typeof option === "string") || typeof quiz.correctAnswer !== "number" || quiz.correctAnswer < 0 || quiz.correctAnswer >= quiz.options.length) return [];
+      return [{ id: quizContent.id, lessonId: candidate.id, lessonTitle: candidate.title, categoryName: candidate.category.name, question: quiz.question, options: quiz.options as string[], correctAnswer: quiz.correctAnswer }];
+    } catch {
+      return [];
+    }
+  });
+  for (let index = quickChallenges.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [quickChallenges[index], quickChallenges[swapIndex]] = [quickChallenges[swapIndex], quickChallenges[index]];
+  }
 
   return NextResponse.json({
     lesson,
     nextLesson: nextLesson ? { id: nextLesson.id, title: nextLesson.title, categoryName: nextLesson.category.name } : null,
+    viewerId: session.user.id,
+    quickChallenges: quickChallenges.slice(0, 6),
+    learningPath: {
+      categoryName: lesson.category.name,
+      position: Math.max(learningPath.findIndex((item) => item.id === lesson.id) + 1, 1),
+      total: learningPath.length,
+      completed: learningPath.filter((item) => completedIds.has(item.id)).length,
+    },
   });
 }
 

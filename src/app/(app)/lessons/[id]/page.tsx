@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home, BookOpen } from "lucide-react";
+import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home, BookOpen, Bookmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import SaveLessonButton from "@/components/SaveLessonButton";
+import QuickChallenge, { type QuickChallengeItem } from "@/components/QuickChallenge";
 import {
   builtinIllustration,
   colorHex,
@@ -40,6 +43,12 @@ interface NextLesson {
   title: string;
   categoryName: string;
 }
+interface LearningPathProgress {
+  categoryName: string;
+  position: number;
+  total: number;
+  completed: number;
+}
 
 export default function LessonPage({ params }: { params: { id: string } }) {
   const router = useRouter();
@@ -50,8 +59,12 @@ export default function LessonPage({ params }: { params: { id: string } }) {
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizResult, setQuizResult] = useState<{ correct: number; total: number } | null>(null);
   const [nextLesson, setNextLesson] = useState<NextLesson | null>(null);
+  const [viewerId, setViewerId] = useState("");
+  const [quickChallenges, setQuickChallenges] = useState<QuickChallengeItem[]>([]);
+  const [learningPath, setLearningPath] = useState<LearningPathProgress | null>(null);
   const [continuing, setContinuing] = useState(false);
   const [continueError, setContinueError] = useState("");
+  const [showBrainBreak, setShowBrainBreak] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -65,6 +78,9 @@ export default function LessonPage({ params }: { params: { id: string } }) {
         }
         setLesson(data.lesson);
         setNextLesson(data.nextLesson ?? null);
+        setViewerId(data.viewerId ?? "");
+        setQuickChallenges(data.quickChallenges ?? []);
+        setLearningPath(data.learningPath ?? null);
       })
       .catch((err) => {
         setLoadError(err instanceof Error ? err.message : "Request failed");
@@ -86,7 +102,13 @@ export default function LessonPage({ params }: { params: { id: string } }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save your progress");
-      router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard");
+      const brainBreaksEnabled = window.localStorage.getItem("mindvault-brain-breaks") !== "disabled";
+      if (brainBreaksEnabled && quickChallenges.length > 0 && Math.random() < 0.4) {
+        setShowBrainBreak(true);
+        setContinuing(false);
+      } else {
+        router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard");
+      }
     } catch (error) {
       setContinueError(error instanceof Error ? error.message : "Could not save your progress");
       setContinuing(false);
@@ -138,6 +160,14 @@ export default function LessonPage({ params }: { params: { id: string } }) {
       }
     })
     .filter(Boolean) as QuizQuestion[];
+  const takeawaysContent = lesson.contents.find((item) => item.type === "takeaways");
+  let keyTakeaways: string[] = [];
+  if (takeawaysContent) {
+    try {
+      const parsed: unknown = JSON.parse(takeawaysContent.content);
+      if (Array.isArray(parsed)) keyTakeaways = parsed.filter((item): item is string => typeof item === "string");
+    } catch { keyTakeaways = []; }
+  }
 
   const handleQuizSubmit = () => {
     let correct = 0;
@@ -147,7 +177,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     setQuizResult({ correct, total: questions.length });
   };
 
-  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source");
+  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways");
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
   const generatedVisual = lesson.contents.find((c) => c.type === "visual" && isSafeSvg(c.content));
@@ -171,6 +201,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
             </div>
             <div className="flex items-center gap-4">
               <ThemeToggle />
+              <Link href="/saved" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300"><Bookmark className="h-4 w-4" /><span className="hidden sm:inline">Saved</span></Link>
               <button
                 onClick={() => router.push("/dashboard")}
                 className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition"
@@ -236,6 +267,13 @@ export default function LessonPage({ params }: { params: { id: string } }) {
                 </div>
               </div>
             )}
+            <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+              {learningPath && <div className="min-w-0 flex-1 rounded-xl bg-teal-50 px-4 py-3 dark:bg-teal-300/10">
+                <div className="flex items-center justify-between gap-3 text-xs"><span className="font-bold text-teal-900 dark:text-teal-100">{learningPath.categoryName} path</span><span className="text-teal-800 dark:text-teal-200">Lesson {learningPath.position} of {learningPath.total} · {learningPath.completed} completed</span></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-teal-900/10 dark:bg-white/10"><div className="h-full rounded-full bg-teal-600 transition-all dark:bg-teal-300" style={{ width: `${Math.round((learningPath.completed / Math.max(learningPath.total, 1)) * 100)}%` }} /></div>
+              </div>}
+              {viewerId && <SaveLessonButton userId={viewerId} lessonId={lesson.id} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-bold text-amber-900 transition hover:bg-amber-100 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-100 dark:hover:bg-amber-300/20" />}
+            </div>
           </div>
         </div>
 
@@ -253,6 +291,19 @@ export default function LessonPage({ params }: { params: { id: string } }) {
           >
             Content
           </button>
+          {keyTakeaways.length > 0 && (
+            <button
+              onClick={() => setActiveTab("highlights")}
+              className={cn(
+                "px-4 py-3 text-sm font-medium transition-colors border-b-2",
+                activeTab === "highlights"
+                  ? "border-amber-600 text-amber-700 bg-amber-50 dark:border-amber-300 dark:text-amber-200 dark:bg-amber-300/10"
+                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-white/5"
+              )}
+            >
+              Highlights
+            </button>
+          )}
           {questions.length > 0 && (
             <button
               onClick={() => setActiveTab("quiz")}
@@ -294,6 +345,23 @@ export default function LessonPage({ params }: { params: { id: string } }) {
               </div>
             ))}
           </div>
+        )}
+
+        {activeTab === "highlights" && keyTakeaways.length > 0 && (
+          <section className="space-y-4" aria-label="Key lesson highlights">
+            <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-5 dark:border-amber-300/15 dark:from-amber-300/[0.08] dark:to-slate-800 sm:p-7">
+              <p className="text-xs font-extrabold uppercase tracking-[.15em] text-amber-800 dark:text-amber-200">Keep these in mind</p>
+              <h2 className="mt-1 text-xl font-black text-slate-900 dark:text-white">Key takeaways</h2>
+              <ul className="mt-5 space-y-3">
+                {keyTakeaways.map((takeaway, index) => (
+                  <li key={`${index}-${takeaway}`} className="flex gap-3 rounded-xl border border-amber-100 bg-white/80 p-4 text-sm leading-6 text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-black text-amber-900 dark:bg-amber-300/20 dark:text-amber-100">{index + 1}</span>
+                    <span>{takeaway}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
         )}
 
         {/* Quiz tab */}
@@ -375,6 +443,7 @@ export default function LessonPage({ params }: { params: { id: string } }) {
           </div>
         </section>
       </main>
+      {showBrainBreak && <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-3xl py-6"><QuickChallenge challenges={quickChallenges} onContinue={() => router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard")} onDisable={() => { window.localStorage.setItem("mindvault-brain-breaks", "disabled"); router.push(nextLesson ? `/lessons/${nextLesson.id}` : "/dashboard"); }} /></div></div>}
     </div>
   );
 }

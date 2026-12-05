@@ -32,6 +32,16 @@ function formatQuiz(content: string): string {
   }
 }
 
+function parseTakeaways(content?: string): string[] {
+  if (!content) return [];
+  try {
+    const value: unknown = JSON.parse(content);
+    return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function GenerationPage() {
   const [sources, setSources] = useState<GenerationSource[]>([newSource()]);
   const [audience, setAudience] = useState("");
@@ -169,9 +179,10 @@ export default function GenerationPage() {
             const visual = lesson.contents.find((item) => item.type === "visual")?.content;
             const paragraphs = lesson.contents.filter((item) => item.type === "text");
             const quizzes = lesson.contents.filter((item) => item.type === "quiz");
+            const takeaways = parseTakeaways(lesson.contents.find((item) => item.type === "takeaways")?.content);
             return <article key={lesson.id} className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-sm dark:border-white/10 dark:bg-slate-800">
               <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-start sm:p-6"><div className="min-w-0"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ backgroundColor: lesson.category.color }}>{lesson.category.name}</span><span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-slate-400"><Clock3 className="h-3.5 w-3.5" />{lesson.estimatedMinutes} min</span>{source && <span className="text-xs text-gray-500 dark:text-slate-400">Source: {source}</span>}</div><h3 className="text-xl font-extrabold text-gray-900 dark:text-white">{lesson.title}</h3>{lesson.description && <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-slate-300">{lesson.description}</p>}<p className="mt-3 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">Pending approval</p></div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => reviewLesson(lesson.id, "approve")} disabled={busyId === lesson.id} className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-300 dark:text-slate-950">Approve</button><button type="button" onClick={() => reviewLesson(lesson.id, "reject")} disabled={busyId === lesson.id} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-300/10"><Trash2 className="h-4 w-4" />Reject</button></div></div>
-              <details className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/60 dark:text-teal-300 dark:hover:bg-white/5 sm:px-6">Preview lesson content</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6">{visual && isSafeSvg(visual) && <img src={svgDataUrl(visual)} alt={`Visual guide for ${lesson.title}`} className="mx-auto max-h-56 w-full max-w-lg object-contain" />}{paragraphs.map((item) => <p key={item.id} className="text-sm leading-7 text-gray-700 dark:text-slate-200">{item.content}</p>)}{quizzes.map((item) => <div key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800"><p className="text-xs font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">Quiz preview</p><pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm text-gray-700 dark:text-slate-200">{formatQuiz(item.content)}</pre></div>)}</div></details>
+              <details className="border-t border-gray-100 dark:border-white/10"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-teal-700 hover:bg-teal-50/60 dark:text-teal-300 dark:hover:bg-white/5 sm:px-6">Preview lesson content</summary><div className="space-y-4 bg-gray-50/70 p-5 dark:bg-black/10 sm:p-6">{visual && isSafeSvg(visual) && <img src={svgDataUrl(visual)} alt={`Visual guide for ${lesson.title}`} className="mx-auto max-h-56 w-full max-w-lg object-contain" />}{paragraphs.map((item) => <p key={item.id} className="text-sm leading-7 text-gray-700 dark:text-slate-200">{item.content}</p>)}{takeaways.length > 0 && <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-300/15 dark:bg-amber-300/[0.06]"><p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-200">Key takeaways</p><ul className="mt-2 list-inside list-disc space-y-1 text-sm text-gray-700 dark:text-slate-200">{takeaways.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>}{quizzes.map((item) => <div key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800"><p className="text-xs font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">Quiz preview</p><pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm text-gray-700 dark:text-slate-200">{formatQuiz(item.content)}</pre></div>)}</div></details>
             </article>;
           })}</div>}
         </section>
