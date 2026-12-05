@@ -259,11 +259,17 @@ function parseBook(text: string, sourceLabels: string[]): { category: GeneratedB
 
 export async function POST(req: Request) {
   const session = await getActiveSession();
-  if (!session || session.user.role !== "ADMIN") {
+  if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const isLearnerSubmission = session.user.role !== "ADMIN";
 
   try {
+    if (isLearnerSubmission) {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const submittedRecently = await prisma.courseSubmission.count({ where: { userId: session.user.id, createdAt: { gte: since } } });
+      if (submittedRecently >= 2) return NextResponse.json({ error: "You can submit up to two course ideas every 24 hours." }, { status: 429 });
+    }
     const body = await req.json();
     const llmConfig = await resolveLLMConfig();
     const reviewModel = llmConfig.reviewModel.trim();
@@ -276,6 +282,7 @@ export async function POST(req: Request) {
       content: typeof body.content === "string" ? body.content : "",
     }];
     if (entries.length < 1 || entries.length > 5) return NextResponse.json({ error: "Add between 1 and 5 sources to generate a course." }, { status: 400 });
+    if (isLearnerSubmission && entries.length !== 1) return NextResponse.json({ error: "Learner submissions can use one book, topic, or website URL at a time." }, { status: 400 });
 
     const sourceTypes = ["book", "website", "article", "idea"];
     const sources: Array<{ type: string; reference: string; content: string; label: string }> = [];
@@ -285,6 +292,7 @@ export async function POST(req: Request) {
       const reference = typeof entry?.reference === "string" ? entry.reference.trim() : "";
       const content = typeof entry?.content === "string" ? entry.content.trim() : "";
       if (!sourceTypes.includes(type)) return NextResponse.json({ error: "Each source must be a book, website, article, or idea." }, { status: 400 });
+      if (isLearnerSubmission && !["book", "website", "idea"].includes(type)) return NextResponse.json({ error: "Choose a book, topic, or website URL for your submission." }, { status: 400 });
       if (!reference) return NextResponse.json({ error: "Each source needs a title, URL, or idea name." }, { status: 400 });
       if (reference.length > 500 || content.length > 20_000) return NextResponse.json({ error: "Source names must be under 500 characters and source text under 20,000 characters each." }, { status: 400 });
       if (type === "article" && content.length < 200) return NextResponse.json({ error: "Paste at least 200 characters of article text for each Article source." }, { status: 400 });
@@ -367,6 +375,28 @@ export async function POST(req: Request) {
     const warnings = [...visualResult.warnings];
     if (book.lessons.length < lessonCount) {
       warnings.push(`The LLM returned ${book.lessons.length} usable lesson(s) out of ${lessonCount} requested, even after a retry. Add more source notes or try a different model for broader coverage.`);
+    }
+
+    if (isLearnerSubmission) {
+      const categoryName = book.category.name.trim();
+      const submission = await prisma.courseSubmission.create({
+        data: {
+          userId: session.user.id,
+          categoryName,
+          sourceSummary: labels.join(" | "),
+          draftContent: JSON.stringify(book),
+          lessonCount: book.lessons.length,
+        },
+        select: { id: true },
+      });
+      return NextResponse.json({
+        submissionId: submission.id,
+        pendingAdminReview: true,
+        courseTitle: categoryName,
+        lessonCount: book.lessons.length,
+        reviewModel,
+        warnings,
+      }, { status: 202 });
     }
 
     const categoryName = book.category.name.trim();

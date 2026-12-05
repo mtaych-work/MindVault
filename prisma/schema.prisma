@@ -21,6 +21,25 @@ model User {
 
   progress    Progress[]
   quizAttempts QuizAttempt[]
+  courseSubmissions CourseSubmission[]
+}
+
+model CourseSubmission {
+  id             String   @id @default(cuid())
+  userId         String
+  categoryName   String
+  sourceSummary  String
+  draftContent   String
+  lessonCount    Int
+  status         String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedById   String?
+  createdAt      DateTime @default(now())
+  reviewedAt     DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 model AppSettings {
