@@ -41,7 +41,7 @@ export default async function DashboardPage() {
           title: true,
           description: true,
           estimatedMinutes: true,
-          contents: { where: { type: "visual" }, select: { content: true }, take: 1 },
+          contents: { where: { type: { in: ["visual", "source"] } }, select: { type: true, content: true }, orderBy: { order: "asc" }, take: 2 },
         },
       },
     },
@@ -124,7 +124,7 @@ export default async function DashboardPage() {
             </div>
             <Link href="/profile" className="text-sm font-bold text-teal-700 hover:text-teal-800 dark:text-teal-300 dark:hover:text-teal-200">Tune my feed →</Link>
           </div>
-          {featuredLessons.length ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{featuredLessons.map((lesson) => <LessonCard key={lesson.id} id={lesson.id} title={lesson.title} description={lesson.description} estimatedMinutes={lesson.estimatedMinutes} categoryName={lesson.categoryName} categoryColor={lesson.categoryColor} visualSvg={lesson.contents[0]?.content ?? null} />)}</div> : <p className="rounded-2xl bg-teal-50 p-5 text-sm text-teal-900 dark:bg-teal-300/10 dark:text-teal-100">There are no lessons to recommend yet. Check back after new lessons are added.</p>}
+          {featuredLessons.length ? <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{featuredLessons.map((lesson) => <LessonCard key={lesson.id} id={lesson.id} title={lesson.title} description={lesson.description} estimatedMinutes={lesson.estimatedMinutes} categoryName={lesson.categoryName} categoryColor={lesson.categoryColor} visualSvg={lesson.contents.find((item) => item.type === "visual")?.content ?? null} source={lesson.contents.find((item) => item.type === "source")?.content ?? null} />)}</div> : <p className="rounded-2xl bg-teal-50 p-5 text-sm text-teal-900 dark:bg-teal-300/10 dark:text-teal-100">There are no lessons to recommend yet. Check back after new lessons are added.</p>}
         </section>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -189,7 +189,8 @@ export default async function DashboardPage() {
                           estimatedMinutes={l.estimatedMinutes}
                           categoryName={c.name}
                           categoryColor={c.color}
-                          visualSvg={l.contents[0]?.content ?? null}
+                          visualSvg={l.contents.find((item) => item.type === "visual")?.content ?? null}
+                          source={l.contents.find((item) => item.type === "source")?.content ?? null}
                         />
                       ))}
                     </div>

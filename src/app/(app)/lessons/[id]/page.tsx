@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home } from "lucide-react";
+import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import {
@@ -147,10 +147,11 @@ export default function LessonPage({ params }: { params: { id: string } }) {
     setQuizResult({ correct, total: questions.length });
   };
 
-  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual");
+  const contentItems = lesson.contents.filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source");
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
   const generatedVisual = lesson.contents.find((c) => c.type === "visual" && isSafeSvg(c.content));
+  const source = lesson.contents.find((c) => c.type === "source")?.content;
   const heroArt = generatedVisual
     ? generatedVisual.content
     : builtinIllustration(lesson.title, lesson.category?.color);
@@ -214,6 +215,13 @@ export default function LessonPage({ params }: { params: { id: string } }) {
                   #{tag}
                 </span>
               ))}
+              {source && (
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs text-teal-900 dark:border-teal-300/20 dark:bg-teal-300/10 dark:text-teal-100" title={`Source: ${source}`}>
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                  <span className="shrink-0 font-bold">Source:</span>
+                  <span className="truncate">{source}</span>
+                </span>
+              )}
               <span className="ml-auto text-xs font-medium text-slate-500 dark:text-slate-400">
                 {lesson.estimatedMinutes} min read
               </span>
