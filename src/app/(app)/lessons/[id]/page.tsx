@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
 import MindVaultBrand from "@/components/MindVaultBrand";
 import SaveLessonButton from "@/components/SaveLessonButton";
+import LearnMore from "@/components/LearnMore";
 import QuickChallenge, { type QuickChallengeItem } from "@/components/QuickChallenge";
+import { DEEP_DIVE_CONTENT_TYPE, type DeepDive, parseDeepDiveContent } from "@/lib/deep-dives";
 import {
   colorHex,
   deriveTags,
@@ -199,8 +201,17 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
   const contentItems = lesson.contents
-    .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways")
+    .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways" && c.type !== DEEP_DIVE_CONTENT_TYPE)
     .filter((item) => item.type !== "illustration" || Boolean(lessonSupportingDiagram([item.content], lesson.category?.color)));
+  const deepDivesByParagraph = new Map<number, DeepDive[]>();
+  for (const row of lesson.contents) {
+    if (row.type !== DEEP_DIVE_CONTENT_TYPE) continue;
+    const dive = parseDeepDiveContent(row.content);
+    if (!dive) continue;
+    deepDivesByParagraph.set(dive.paragraphIndex, [...(deepDivesByParagraph.get(dive.paragraphIndex) ?? []), dive]);
+  }
+  const paragraphItems = contentItems.filter((item) => item.type === "text");
+  const paragraphIndexById = new Map(paragraphItems.map((item, index) => [item.id, index]));
   const source = lesson.contents.find((c) => c.type === "source")?.content;
   const heroArt = builtinIllustration(lesson.title, lesson.category?.color);
   const generatedVisualMatch = lesson.contents
@@ -361,6 +372,8 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
                 {item.type === "text" && (
                   <>
                     <div className="prose prose-indigo max-w-none text-slate-700 leading-relaxed whitespace-pre-line dark:text-slate-200">{item.content}</div>
+                    <LearnMore items={deepDivesByParagraph.get(paragraphIndexById.get(item.id) ?? -1) ?? []} />
+
                     {(inlineDiagram || (generatedVisual && item.id === generatedVisualAnchorId)) && (
                       <figure className="mt-6 border-t border-slate-100 pt-5 dark:border-white/10">
                         <img

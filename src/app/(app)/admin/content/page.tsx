@@ -24,6 +24,7 @@ type LessonEnhancement = {
   paragraphs: string[];
   keyTakeaways: string[];
   quiz: { question: string; options: string[]; correctAnswer: number };
+  deepDives: { paragraphIndex: number; topic: string; body: string }[];
   visualSvg: string | null;
 };
 type EnhancementPreview = LessonEnhancement & { lessonId: string; lessonTitle: string; generatorModel: string; reviewModel: string };
@@ -231,7 +232,7 @@ export default function ContentPage() {
       const response = await fetch(`/api/admin/lessons/${enhancement.lessonId}/enhance`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enhancement: { paragraphs: enhancement.paragraphs, keyTakeaways: enhancement.keyTakeaways, quiz: enhancement.quiz, visualSvg: enhancement.visualSvg } }),
+        body: JSON.stringify({ enhancement: { paragraphs: enhancement.paragraphs, keyTakeaways: enhancement.keyTakeaways, quiz: enhancement.quiz, deepDives: enhancement.deepDives, visualSvg: enhancement.visualSvg } }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not apply the update");
@@ -512,9 +513,10 @@ export default function ContentPage() {
                 {enhancement.visualSvg && <img src={svgDataUrl(enhancement.visualSvg)} alt={`Proposed illustration for ${enhancement.lessonTitle}`} className="mx-auto max-h-64 w-full rounded-2xl bg-slate-50 object-contain p-4 dark:bg-white/[0.04]" />}
                 {!enhancement.visualSvg && <p className="rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600 dark:bg-white/5 dark:text-slate-300">No additional illustration was suggested for this lesson.</p>}
                 <div className="space-y-3">{enhancement.paragraphs.map((paragraph, index) => <p key={`${index}-${paragraph}`} className="text-sm leading-7 text-gray-700 dark:text-slate-200">{paragraph}</p>)}</div>
+                {enhancement.deepDives.length > 0 && <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-300/15 dark:bg-sky-300/[0.06]"><p className="text-xs font-extrabold uppercase tracking-wide text-sky-800 dark:text-sky-200">Learn more sections</p><ul className="mt-2 space-y-2 text-sm text-gray-700 dark:text-slate-200">{enhancement.deepDives.map((item, index) => <li key={`${index}-${item.topic}`}><span className="font-semibold">{item.topic}</span> (paragraph {item.paragraphIndex + 1}): {item.body}</li>)}</ul></div>}
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-300/15 dark:bg-amber-300/[0.06]"><h3 className="font-bold text-amber-900 dark:text-amber-100">Key takeaways</h3><ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-6 text-gray-700 dark:text-slate-200">{enhancement.keyTakeaways.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>
                 <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-300/15 dark:bg-violet-300/[0.06]"><p className="text-xs font-extrabold uppercase tracking-wide text-violet-800 dark:text-violet-200">Quiz preview</p><p className="mt-2 font-bold text-gray-900 dark:text-white">{enhancement.quiz.question}</p><ol className="mt-2 list-inside list-[upper-alpha] space-y-1 text-sm text-gray-700 dark:text-slate-200">{enhancement.quiz.options.map((option, index) => <li key={`${index}-${option}`} className={index === enhancement.quiz.correctAnswer ? "font-semibold text-emerald-800 dark:text-emerald-200" : ""}>{option}{index === enhancement.quiz.correctAnswer ? " · correct answer" : ""}</li>)}</ol></div>
-                <p className="text-xs text-gray-500 dark:text-slate-400">Drafted by {enhancement.generatorModel} and reviewed by {enhancement.reviewModel}. Applying replaces the lesson text, quiz, highlights, and illustration; its title, source, category, and learner progress are retained.</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400">Drafted by {enhancement.generatorModel} and reviewed by {enhancement.reviewModel}. Applying replaces the lesson text, quiz, highlights, learn-more sections, and illustration; its title, source, category, and learner progress are retained.</p>
                 {enhancementError && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:bg-red-300/10 dark:text-red-200" role="alert">{enhancementError}</p>}
               </div>
               <footer className="flex flex-col-reverse gap-2 border-t border-gray-100 bg-gray-50/70 p-5 dark:border-white/10 dark:bg-black/10 sm:flex-row sm:justify-end sm:p-6"><button type="button" onClick={() => { setEnhancement(null); setEnhancementError(""); }} disabled={applyingEnhancement} className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">Keep existing lesson</button><button type="button" onClick={applyEnhancement} disabled={applyingEnhancement} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-3 text-sm font-bold text-white hover:bg-violet-800 disabled:opacity-50 dark:bg-violet-300 dark:text-slate-950">{applyingEnhancement ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}{applyingEnhancement ? "Applying update…" : "Apply reviewed update"}</button></footer>
