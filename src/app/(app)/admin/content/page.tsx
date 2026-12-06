@@ -390,9 +390,9 @@ export default function ContentPage() {
                       {categories.find((c) => c.id === les.categoryId)?.name || "Uncategorized"}
                     </td>
                     <td className="max-w-xs px-6 py-4 text-sm text-gray-500"><span className={les.contents?.find((item) => item.type === "source") ? "line-clamp-2" : "font-semibold text-amber-700"}>{les.contents?.find((item) => item.type === "source")?.content || "Not set"}</span></td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{les.estimatedMinutes ?? les.readTime ?? 5} min</td>
-                    <td className="px-6 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{les.estimatedMinutes ?? les.readTime ?? 5} min</td>
+                    <td className="whitespace-nowrap px-6 py-4"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
+                    <td className="whitespace-nowrap px-6 py-4 text-right">
                       <button
                         type="button"
                         onClick={() => generateEnhancement(les)}
@@ -410,7 +410,7 @@ export default function ContentPage() {
                           setFormData({ ...les, readTime: les.estimatedMinutes, source: les.contents?.find((item) => item.type === "source")?.content ?? "" });
                           setFormOpen(true);
                         }}
-                        className="text-indigo-600 hover:text-indigo-700 mr-2"
+                        className="mr-2 text-indigo-600 hover:text-indigo-700"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
