@@ -101,6 +101,10 @@ export function hasReadableSvgText(svg: string): boolean {
 }
 
 /** Require a generated SVG to have labels that connect it to the lesson text. */
+export function isSafeHeaderSvg(svg: string): boolean {
+  return isSafeSvg(svg) && !/<image\b|<use\b|\bhref\s*=|url\s*\(|<text\b/i.test(svg) && /\bviewBox\s*=/i.test(svg);
+}
+
 export function svgRelevanceScore(svg: string, teachingText: string): number {
   if (!hasReadableSvgText(svg)) return 0;
   const labels = Array.from(svg.matchAll(/<(?:text|title)\b[^>]*>([\s\S]*?)<\/(?:text|title)>/gi), (match) => match[1])

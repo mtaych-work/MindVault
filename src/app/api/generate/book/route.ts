@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { callActiveLLM, callReviewLLM, resolveLLMConfig } from "@/lib/llm";
 import { jsonrepair } from "jsonrepair";
-import { hasReadableSvgText, isSafeSvg, svgRelevanceScore } from "@/lib/presentation";
+import { hasReadableSvgText, isSafeHeaderSvg, isSafeSvg, svgRelevanceScore } from "@/lib/presentation";
 import { DEEP_DIVE_CONTENT_TYPE, type DeepDive, normalizeDeepDives, serializeDeepDive } from "@/lib/deep-dives";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -20,6 +20,7 @@ type GeneratedLesson = {
   keyTakeaways?: string[];
   deepDives?: unknown;
   visual?: { svg?: unknown };
+  header?: { svg?: unknown };
 };
 type ParsedLesson = {
   title: string;
@@ -31,6 +32,7 @@ type ParsedLesson = {
   keyTakeaways: string[];
   deepDives: DeepDive[];
   svg: string | null;
+  headerSvg: string | null;
 };
 type GeneratedBook = {
   category: { name: string; slug?: string };
@@ -61,13 +63,14 @@ Respond with ONLY a JSON object, no prose, in this exact shape:
       "deepDives": [
         { "paragraphIndex": 0, "topic": "Short label, e.g. The workflow in step order", "body": "Extra detail, a worked example, background, or a short story that explains this paragraph further" }
       ],
-      "visual": { "kind": "flowchart | workflow | comparison | cycle | timeline | labeled illustration | chart", "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" }
+      "visual": { "kind": "flowchart | workflow | comparison | cycle | timeline | labeled illustration | chart", "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" },
+      "header": { "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'>...</svg>" }
     }
   ]
 }
 Create the requested number of lessons (3-12). Each lesson has 2-4 short paragraphs (2-5 minutes read), 3-5 concise and specific keyTakeaways, and at least 1 useful multiple-choice quiz question. Every quiz must have 3-4 plausible options and test understanding or application rather than wording recall. correctAnswer is the zero-based index of the correct option. Do not omit keyTakeaways or quiz. For deepDives, add 0-3 entries per lesson only where a paragraph covers a process, framework, or dense idea that a learner may want explained further; paragraphIndex is the zero-based index of that paragraph in "paragraphs" and each body should be 2-5 sentences of added detail, a worked example, or background that stays faithful to the source. Use an empty array when no extra explanation is needed. For comprehensive book coverage, use the requested count to group related key points into a coherent sequence rather than arbitrarily selecting a few ideas.
 Include "source" for every lesson. Copy one or more exact source labels from the supplied source list, separated by |. Choose sources that support that specific lesson. Never invent source labels, chapter names, page numbers, authors, URLs, or citation details. For multi-source courses, synthesize shared principles, note meaningful differences or tensions, and do not attribute an idea to a source unless its supplied material supports it.
-Visuals are optional. Include a topic-specific visual only when it would make a particular lesson point easier to understand. Omit it when decorative, redundant, or less clear than the text. Any supplied visual must teach an idea stated in the lesson, include at least two clear domain-specific labels that also appear in the lesson text, and show a relevant relationship rather than an unlabeled decorative shape. Keep every label within its box with at least 8 viewBox units of padding; use explicit x/y coordinates and font sizes between 9 and 32; keep each line to 30 characters or fewer and wrap long labels with tspans. Do not overlap text with other labels, arrows, or borders, and leave clear spacing between labels. Use separate text elements for labels. It must be a self-contained SVG with viewBox 0 0 320 180, no scripts or external resources, and under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid.`;
+Visuals are optional. Include a topic-specific visual only when it would make a particular lesson point easier to understand. Omit it when decorative, redundant, or less clear than the text. Any supplied visual must teach an idea stated in the lesson, include at least two clear domain-specific labels that also appear in the lesson text, and show a relevant relationship rather than an unlabeled decorative shape. Keep every label within its box with at least 8 viewBox units of padding; use explicit x/y coordinates and font sizes between 9 and 32; keep each line to 30 characters or fewer and wrap long labels with tspans. Do not overlap text with other labels, arrows, or borders, and leave clear spacing between labels. Use separate text elements for labels. It must be a self-contained SVG with viewBox 0 0 320 180, no scripts or external resources, and under 1500 characters. Use single quotes for SVG attributes so the JSON stays valid. The header is a decorative, vibrant, catchy banner SVG (viewBox 0 0 320 180, under 1500 characters) that relates to the lesson title through bold colors, playful shapes, and motifs. It must contain no text, labels, lesson diagram, scripts, or external resources.`;
 
 function slugify(value: string): string {
   return value
@@ -245,6 +248,7 @@ function parseBook(text: string, sourceLabels: string[]): { category: GeneratedB
       deepDives: normalizeDeepDives(l.deepDives, Array.isArray(l.paragraphs) ? l.paragraphs.filter((p) => typeof p === "string" && p.trim() !== "").length : 0),
       svg:
         typeof l.visual?.svg === "string" && isSafeSvg(l.visual.svg) && hasReadableSvgText(l.visual.svg) && !/<image\b|<use\b|\bhref\s*=|url\s*\(/i.test(l.visual.svg) && svgRelevanceScore(l.visual.svg, (Array.isArray(l.paragraphs) ? l.paragraphs : []).filter((p): p is string => typeof p === "string").join(" ")) > 0 ? l.visual.svg.trim() : null,
+      headerSvg: typeof l.header?.svg === "string" && isSafeHeaderSvg(l.header.svg.trim()) ? l.header.svg.trim() : null,
     }))
     .filter((l) => l.paragraphs.length > 0)
     .slice(0, MAX_LESSONS);
@@ -478,6 +482,7 @@ export async function POST(req: Request) {
               { type: "course_group", content: courseGroupId, order: -2 },
               { type: "source", content: item.source, order: -1 },
               ...(item.svg ? [{ type: "visual", content: item.svg, order: 0 }] : []),
+              ...(item.headerSvg ? [{ type: "header", content: item.headerSvg, order: -3 }] : []),
               ...(item.keyTakeaways.length ? [{ type: "takeaways", content: JSON.stringify(item.keyTakeaways), order: 1 }] : []),
               ...item.paragraphs.map((p, i) => ({
                 type: "text",

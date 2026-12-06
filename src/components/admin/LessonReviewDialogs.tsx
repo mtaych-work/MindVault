@@ -3,18 +3,24 @@
 import { useEffect, useState } from "react";
 import { GitMerge, Pencil, X, LoaderCircle } from "lucide-react";
 import { svgDataUrl } from "@/lib/presentation";
+import { DEEP_DIVE_CONTENT_TYPE, parseDeepDiveContent, type DeepDive } from "@/lib/deep-dives";
+import LearnMore from "@/components/LearnMore";
 
 type Quiz = { question: string; options: string[]; correctAnswer: number };
 type RawContent = { type: string; content: string };
 type LessonDetail = { id: string; title: string; estimatedMinutes?: number; category?: { name: string }; contents?: RawContent[] };
-type Parsed = { source: string; paragraphs: string[]; takeaways: string[]; quiz: Quiz | null; visual: string | null };
+type Parsed = { source: string; paragraphs: string[]; takeaways: string[]; quiz: Quiz | null; visual: string | null; deepDives: DeepDive[] };
 
 export function parseLessonContents(contents: RawContent[] = []): Parsed {
-  const parsed: Parsed = { source: "", paragraphs: [], takeaways: [], quiz: null, visual: null };
+  const parsed: Parsed = { source: "", paragraphs: [], takeaways: [], quiz: null, visual: null, deepDives: [] };
   for (const item of contents) {
     if (item.type === "source") parsed.source = item.content;
     else if (item.type === "text") parsed.paragraphs.push(item.content);
     else if (item.type === "visual") parsed.visual = item.content;
+    else if (item.type === DEEP_DIVE_CONTENT_TYPE) {
+      const dive = parseDeepDiveContent(item.content);
+      if (dive) parsed.deepDives.push(dive);
+    }
     else if (item.type === "takeaways") parsed.takeaways = safeParse<string[]>(item.content, []);
     else if (item.type === "quiz") parsed.quiz = safeParse<Quiz | null>(item.content, null);
   }
@@ -46,7 +52,12 @@ function LessonBody({ parsed }: { parsed: Parsed }) {
     <div className="space-y-5 text-sm text-slate-700">
       {parsed.visual && <img src={svgDataUrl(parsed.visual)} alt="Lesson visual" className="max-h-64 w-full rounded-xl border border-slate-200 bg-white object-contain p-2" />}
       <Panel title="Teaching text">
-        {parsed.paragraphs.length ? parsed.paragraphs.map((p, i) => <p key={i} className="leading-relaxed">{p}</p>) : <p className="text-slate-400">No teaching text.</p>}
+        {parsed.paragraphs.length ? parsed.paragraphs.map((p, i) => (
+          <div key={i}>
+            <p className="leading-relaxed">{p}</p>
+            <LearnMore items={parsed.deepDives.filter((dive) => dive.paragraphIndex === i)} />
+          </div>
+        )) : <p className="text-slate-400">No teaching text.</p>}
       </Panel>
       <Panel title="Key takeaways">
         {parsed.takeaways.length ? <ul className="list-disc space-y-1 pl-5">{parsed.takeaways.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="text-slate-400">No takeaways.</p>}

@@ -14,6 +14,7 @@ import { DEEP_DIVE_CONTENT_TYPE, type DeepDive, parseDeepDiveContent } from "@/l
 import {
   colorHex,
   deriveTags,
+  isSafeHeaderSvg,
   isSafeSvg,
   lessonSupportingDiagram,
   builtinIllustration,
@@ -201,7 +202,7 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
   const categoryName = lesson.category?.name || "General";
   const heroColor = colorHex(lesson.category?.color);
   const contentItems = lesson.contents
-    .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways" && c.type !== DEEP_DIVE_CONTENT_TYPE)
+    .filter((c) => c.type !== "quiz" && c.type !== "visual" && c.type !== "source" && c.type !== "takeaways" && c.type !== "header" && c.type !== DEEP_DIVE_CONTENT_TYPE)
     .filter((item) => item.type !== "illustration" || Boolean(lessonSupportingDiagram([item.content], lesson.category?.color)));
   const deepDivesByParagraph = new Map<number, DeepDive[]>();
   for (const row of lesson.contents) {
@@ -213,7 +214,7 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
   const paragraphItems = contentItems.filter((item) => item.type === "text");
   const paragraphIndexById = new Map(paragraphItems.map((item, index) => [item.id, index]));
   const source = lesson.contents.find((c) => c.type === "source")?.content;
-  const heroArt = builtinIllustration(lesson.title, lesson.category?.color);
+  const heroArt = lesson.contents.find((item) => item.type === "header" && isSafeHeaderSvg(item.content))?.content ?? builtinIllustration(lesson.title, lesson.category?.color);
   const generatedVisualMatch = lesson.contents
     .filter((item) => item.type === "visual" && isSafeSvg(item.content))
     .flatMap((visual) => contentItems.filter((item) => item.type === "text").map((paragraph) => ({
