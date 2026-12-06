@@ -149,12 +149,12 @@ export default function LLMConfigPage() {
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+          <div className="flex justify-between gap-3 h-16 items-center">
+            <Link href="/dashboard" aria-label="MindVault home" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
               <MindVaultBrand />
               <span className="hidden font-bold text-xl text-gray-900 sm:inline">Admin</span>
             </Link>
-            <div className="flex items-center gap-4">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
               <ThemeToggle />
               <button
                 onClick={() => router.push("/admin")}

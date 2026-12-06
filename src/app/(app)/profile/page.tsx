@@ -120,9 +120,9 @@ export default function ProfilePage() {
   return (
     <main className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
-          <div className="flex items-center gap-3"><span className="font-extrabold text-gray-900 dark:text-white">Your profile</span><ThemeToggle /><button type="button" aria-label="Log off" onClick={() => void signOut({ callbackUrl: "/login" })} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-red-700 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-red-300"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Log off</span></button></div>
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/dashboard" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3"><span className="hidden font-extrabold text-gray-900 sm:inline dark:text-white">Your profile</span><ThemeToggle /><button type="button" aria-label="Log off" onClick={() => void signOut({ callbackUrl: "/login" })} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-red-700 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-red-300"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Log off</span></button></div>
         </div>
       </header>
 

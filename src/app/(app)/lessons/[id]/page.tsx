@@ -237,11 +237,11 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
       {/* Header */}
       <header className="bg-white/80 backdrop-blur border-b border-slate-200 sticky top-0 z-20 dark:bg-[#172625]/90 dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3 h-16">
+            <div className="flex min-w-0 items-center gap-2">
               <Link href={guestMode ? "/try" : "/dashboard"} aria-label="MindVault home" className="rounded transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"><MindVaultBrand /></Link>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <ThemeToggle />
               {guestMode && <Link href="/" aria-label="Main page" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><Home className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Main page</span></Link>}
               {!guestMode && <Link href="/saved" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-amber-300/30 dark:hover:bg-amber-300/10 dark:hover:text-amber-200"><Bookmark className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Saved</span></Link>}

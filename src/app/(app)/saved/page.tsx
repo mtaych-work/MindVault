@@ -38,9 +38,9 @@ export default async function SavedLessonsPage() {
   return (
     <main className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"><ArrowLeft className="h-4 w-4" /> Learning feed</Link>
-          <div className="flex items-center gap-3"><span className="inline-flex items-center gap-2 font-bold text-gray-900 dark:text-white"><Bookmark className="h-4 w-4 text-amber-600 dark:text-amber-300" />Saved lessons</span><ThemeToggle /></div>
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/dashboard" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300"><ArrowLeft className="h-4 w-4" /> Learning feed</Link>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3"><span className="inline-flex min-w-0 items-center gap-2 truncate font-bold text-gray-900 dark:text-white"><Bookmark className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />Saved lessons</span><ThemeToggle /></div>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
