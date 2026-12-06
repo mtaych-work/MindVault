@@ -3,7 +3,7 @@ import { decrypt, encrypt } from "@/lib/encryption";
 import { PROVIDER_PRESETS, isProviderId, type LLMSettings, type ProviderId } from "@/lib/llm-providers";
 
 const MODEL_LIST_TIMEOUT_MS = 30_000;
-const LLM_REQUEST_TIMEOUT_MS = 120_000;
+const LLM_REQUEST_TIMEOUT_MS = 300_000;
 
 export interface LLMConfig {
   provider: ProviderId;
