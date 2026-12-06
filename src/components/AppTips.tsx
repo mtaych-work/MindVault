@@ -43,7 +43,8 @@ export default function AppTips() {
     const viewportWidth = window.innerWidth;
     const width = Math.min(320, viewportWidth - 32);
     const naturalLeft = rect.right - width;
-    const clampedLeft = Math.min(Math.max(naturalLeft, 16), viewportWidth - 16 - width);
+    const targetLeft = viewportWidth < 640 ? (viewportWidth - width) / 2 : naturalLeft;
+    const clampedLeft = Math.min(Math.max(targetLeft, 16), viewportWidth - 16 - width);
     setShiftX(clampedLeft - naturalLeft);
   }, [open]);
 
