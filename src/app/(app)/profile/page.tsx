@@ -213,7 +213,7 @@ export default function ProfilePage() {
           <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-slate-300">Keep good ideas close.</p>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm text-gray-600 dark:text-slate-300">
             <dt className="font-semibold text-gray-700 dark:text-slate-200">Version</dt>
-            <dd>1.0.0</dd>
+            <dd>1.0.1</dd>
             <dt className="font-semibold text-gray-700 dark:text-slate-200">Copyright</dt>
             <dd>© 2026 Tay Choon Heong Malcom, Singapore</dd>
           </dl>
