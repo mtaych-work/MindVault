@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Trash2, Edit3, BookOpen, LayoutGrid, Sparkles, LoaderCircle, X, CheckCircle2, Search } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Edit3, BookOpen, LayoutGrid, Sparkles, LoaderCircle, X, CheckCircle2, Search, Eye, GitCompare } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import MindVaultBrand from "@/components/MindVaultBrand";
+import { LessonCompareDialog, LessonViewDialog } from "@/components/admin/LessonReviewDialogs";
 import { svgDataUrl } from "@/lib/presentation";
 
 type Category = { id: string; name: string; slug: string };
@@ -27,6 +28,22 @@ type LessonEnhancement = {
 };
 type EnhancementPreview = LessonEnhancement & { lessonId: string; lessonTitle: string; generatorModel: string; reviewModel: string };
 
+function normalizeTitle(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
+}
+
+function titlesSimilar(a: string, b: string): boolean {
+  const normalizedA = normalizeTitle(a);
+  const normalizedB = normalizeTitle(b);
+  if (!normalizedA || !normalizedB) return false;
+  if (normalizedA === normalizedB) return true;
+  const tokensA = new Set(normalizedA.split(" "));
+  const tokensB = new Set(normalizedB.split(" "));
+  const shared = Array.from(tokensA).filter((token) => tokensB.has(token)).length;
+  const union = tokensA.size + tokensB.size - shared;
+  return union > 0 && shared / union >= 0.6;
+}
+
 export default function ContentPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -47,7 +64,23 @@ export default function ContentPage() {
   const [enhancementError, setEnhancementError] = useState("");
   const [applyingEnhancement, setApplyingEnhancement] = useState(false);
   const [enhancementNotice, setEnhancementNotice] = useState("");
+  const [viewingLessonId, setViewingLessonId] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
   const router = useRouter();
+  const duplicateIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (let i = 0; i < lessons.length; i++) {
+      for (let j = i + 1; j < lessons.length; j++) {
+        if (titlesSimilar(lessons[i].title, lessons[j].title)) {
+          ids.add(lessons[i].id);
+          ids.add(lessons[j].id);
+        }
+      }
+    }
+    return ids;
+  }, [lessons]);
   const filteredCategories = useMemo(() => {
     const query = searchText.trim().toLowerCase();
     return categories.filter((category) => !query || `${category.name} ${category.slug}`.toLowerCase().includes(query));
@@ -60,9 +93,23 @@ export default function ContentPage() {
       const matchesQuery = !query || `${lesson.title} ${lesson.slug ?? ""} ${category?.name ?? ""} ${source}`.toLowerCase().includes(query);
       const matchesCategory = categoryFilter === "all" || lesson.categoryId === categoryFilter;
       const matchesStatus = statusFilter === "all" || (statusFilter === "published" ? lesson.isPublished : !lesson.isPublished);
-      return matchesQuery && matchesCategory && matchesStatus;
+      const matchesDuplicate = !duplicatesOnly || duplicateIds.has(lesson.id);
+      return matchesQuery && matchesCategory && matchesStatus && matchesDuplicate;
     });
-  }, [lessons, categories, searchText, categoryFilter, statusFilter]);
+  }, [lessons, categories, searchText, categoryFilter, statusFilter, duplicatesOnly, duplicateIds]);
+
+  function toggleCompare(id: string) {
+    setCompareIds((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id);
+      return current.length >= 2 ? [current[1], id] : [...current, id];
+    });
+  }
+
+  function handleLessonChanged() {
+    setCompareIds([]);
+    setCompareOpen(false);
+    loadData();
+  }
 
   useEffect(() => {
     loadData();
@@ -294,6 +341,12 @@ export default function ContentPage() {
             <select aria-label="Filter lessons by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
               <option value="all">All statuses</option><option value="published">Published</option><option value="draft">Drafts</option>
             </select>
+            <button type="button" onClick={() => setDuplicatesOnly((value) => !value)} aria-pressed={duplicatesOnly} className={`inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm font-medium ${duplicatesOnly ? "border-amber-400 bg-amber-50 text-amber-800" : "border-gray-200 bg-gray-50 text-gray-700"}`}>
+              Possible duplicates ({duplicateIds.size})
+            </button>
+            <button type="button" onClick={() => setCompareOpen(true)} disabled={compareIds.length !== 2} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+              <GitCompare className="h-4 w-4" /> Compare {compareIds.length}/2
+            </button>
           </>}
           <span className="shrink-0 text-sm text-gray-500">{activeTab === "categories" ? `${filteredCategories.length} of ${categories.length} categories` : `${filteredLessons.length} of ${lessons.length} lessons`}</span>
         </div>
@@ -386,7 +439,9 @@ export default function ContentPage() {
                         <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 text-sm font-medium">
                           <span>📖</span>
                         </div>
+                        <input type="checkbox" checked={compareIds.includes(les.id)} disabled={!compareIds.includes(les.id) && compareIds.length >= 2} onChange={() => toggleCompare(les.id)} aria-label={`Select ${les.title} to compare`} className="h-4 w-4 shrink-0 rounded border-gray-300" />
                         <span className="font-medium text-gray-900">{les.title}</span>
+                        {duplicateIds.has(les.id) && <span className="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Similar name</span>}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
@@ -396,6 +451,16 @@ export default function ContentPage() {
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{les.estimatedMinutes ?? les.readTime ?? 5} min</td>
                     <td className="whitespace-nowrap px-6 py-4"><span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${les.isPublished ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-800"}`}>{les.isPublished ? "Published" : "Draft · review"}</span></td>
                     <td className="whitespace-nowrap px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setViewingLessonId(les.id)}
+                        title="View and edit lesson content"
+                        aria-label={`View ${les.title}`}
+                        className="mr-2 inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span className="hidden xl:inline">View</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => generateEnhancement(les)}
@@ -430,6 +495,9 @@ export default function ContentPage() {
             </table>
           </div>
         )}
+
+        {viewingLessonId && <LessonViewDialog lessonId={viewingLessonId} onClose={() => setViewingLessonId(null)} onSaved={loadData} />}
+        {compareOpen && compareIds.length === 2 && <LessonCompareDialog lessonIds={[compareIds[0], compareIds[1]]} onClose={() => setCompareOpen(false)} onMerged={handleLessonChanged} />}
 
         {enhancementError && !enhancement && <p className="fixed bottom-4 right-4 z-[60] max-w-lg rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-700 shadow-xl" role="alert">{enhancementError}</p>}
 

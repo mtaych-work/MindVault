@@ -25,6 +25,8 @@ function newSource(): GenerationSource {
   return { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type: "book", reference: "", content: "" };
 }
 
+const DRAFT_STORAGE_KEY = "mindvault.generation.draft";
+
 type SubmissionLessonCardProps = {
   submissionId: string;
   lesson: LearnerDraftLesson;
@@ -85,6 +87,7 @@ export default function GenerationPage() {
   const [elapsed, setElapsed] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; kind: "success" | "warning" | "error" } | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
   const pendingGroups = useMemo(() => {
     const groups = new Map<string, PendingLesson[]>();
     for (const lesson of pending) {
@@ -112,6 +115,24 @@ export default function GenerationPage() {
 
   useEffect(() => { void loadPending(); }, []);
   useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? "null");
+      if (saved && Array.isArray(saved.sources) && saved.sources.length > 0) {
+        setSources(saved.sources);
+        setAudience(typeof saved.audience === "string" ? saved.audience : "");
+        setLearningGoal(typeof saved.learningGoal === "string" ? saved.learningGoal : "");
+        setLessonCount(typeof saved.lessonCount === "number" ? saved.lessonCount : 10);
+      }
+    } catch {
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    }
+    setDraftReady(true);
+  }, []);
+  useEffect(() => {
+    if (!draftReady) return;
+    sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ sources, audience, learningGoal, lessonCount }));
+  }, [draftReady, sources, audience, learningGoal, lessonCount]);
+  useEffect(() => {
     if (!generating) return;
     const timer = setInterval(() => setElapsed((value) => value + 1), 1000);
     return () => clearInterval(timer);
@@ -138,10 +159,22 @@ export default function GenerationPage() {
       setSources([newSource()]);
       await loadPending();
     } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : "Generation failed", kind: "error" });
+      const reason = error instanceof Error ? error.message : "Generation failed";
+      setMessage({ text: `${reason} Your sources and brief are kept, so you can adjust them and try again, or use Clear form to start fresh.`, kind: "error" });
     } finally {
       setGenerating(false);
     }
+  }
+
+  function clearForm() {
+    const hasContent = sources.some((item) => item.reference.trim() || item.content.trim()) || audience.trim() || learningGoal.trim();
+    if (hasContent && !window.confirm("Clear all sources and the course brief?")) return;
+    setSources([newSource()]);
+    setAudience("");
+    setLearningGoal("");
+    setLessonCount(10);
+    setMessage(null);
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
   }
 
   async function reviewLesson(id: string, action: "approve" | "reject", categoryId?: string) {
@@ -297,6 +330,7 @@ export default function GenerationPage() {
           </div>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <button type="submit" disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><Sparkles className="h-4 w-4" />{generating ? "Generating…" : "Generate course"}</button>
+            <button type="button" onClick={clearForm} disabled={generating} className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-3 font-bold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-white/5"><Trash2 className="h-4 w-4" />Clear form</button>
           </div>
           {generating && <div className="mt-4" role="status" aria-live="polite"><div role="progressbar" aria-label="Course generation" aria-valuetext="Generation in progress" className="relative h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-300/10"><div aria-hidden="true" className="progress-indeterminate rounded-full bg-teal-600 dark:bg-teal-300" /></div><p className="mt-2 flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-teal-700 dark:text-teal-300" />Still generating your course… {elapsed}s elapsed. Keep this page open.</p></div>}
           {message && <p className={`mt-4 text-sm font-medium ${message.kind === "success" ? "text-emerald-700 dark:text-emerald-300" : message.kind === "warning" ? "text-amber-800 dark:text-amber-200" : "text-red-700 dark:text-red-300"}`} role="status" aria-live="polite">{message.text}</p>}
