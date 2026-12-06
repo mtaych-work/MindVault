@@ -1,0 +1,1 @@
+Version 1.0.1 - enhanced the course generation to include a deepdives
