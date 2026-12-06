@@ -13,7 +13,7 @@ export default function MindVaultBrand({ large = false }: MindVaultBrandProps) {
         <Brain className={`text-white ${large ? "h-9 w-9" : "h-6 w-6"}`} aria-hidden="true" />
       </span>
       <span
-        className={`font-extrabold tracking-tight text-slate-900 dark:text-white ${large ? "text-4xl" : "text-xl"}`}
+        className={`font-extrabold tracking-tight text-slate-900 dark:text-white ${large ? "text-4xl" : "text-base sm:text-xl"}`}
       >
         Mind<span className="text-teal-600 dark:text-teal-300">Vault</span>
       </span>
