@@ -113,13 +113,25 @@ async function readWebsiteText(inputUrl: string): Promise<string> {
   let url = await validatePublicUrl(inputUrl);
   let response: Response | undefined;
   for (let redirects = 0; redirects <= 3; redirects++) {
-    response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { Accept: "text/html" } });
+    response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000),
+      headers: {
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+    });
     if (![301, 302, 303, 307, 308].includes(response.status)) break;
     const location = response.headers.get("location");
     if (!location || redirects === 3) throw new Error("The website redirected too many times.");
     url = await validatePublicUrl(new URL(location, url).toString());
   }
-  if (!response?.ok) throw new Error(`Could not fetch website (HTTP ${response?.status ?? "unknown"}).`);
+  if (!response?.ok) {
+    const status = response?.status ?? "unknown";
+    const hint = status === 401 || status === 403 ? " The site blocked automated access. Paste the article text using the Article source option instead." : "";
+    throw new Error(`Could not fetch website (HTTP ${status}).${hint}`);
+  }
   if (!(response.headers.get("content-type") ?? "").toLowerCase().includes("text/html")) throw new Error("That URL did not return an HTML article page.");
   const reader = response.body?.getReader();
   if (!reader) throw new Error("The website returned an empty page.");
