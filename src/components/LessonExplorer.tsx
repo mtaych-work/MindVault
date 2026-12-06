@@ -1,18 +1,42 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import LessonCard, { type LessonCardData } from "@/components/LessonCard";
 
 type DurationFilter = "all" | "quick" | "medium" | "long";
 type SortOrder = "recommended" | "title" | "shortest";
+type SavedFilters = { query: string; topic: string; duration: DurationFilter; sort: SortOrder };
 
 export default function LessonExplorer({ lessons, hrefPrefix = "/lessons" }: { lessons: LessonCardData[]; hrefPrefix?: string }) {
+  const storageKey = `mindvault-explorer-filters:${hrefPrefix}`;
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
   const [duration, setDuration] = useState<DurationFilter>("all");
   const [sort, setSort] = useState<SortOrder>("recommended");
+  const [restored, setRestored] = useState(false);
   const topics = useMemo(() => Array.from(new Set(lessons.map((lesson) => lesson.categoryName))).sort((a, b) => a.localeCompare(b)), [lessons]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null") as Partial<SavedFilters> | null;
+      if (saved) {
+        setQuery(saved.query ?? "");
+        setTopic(saved.topic ?? "all");
+        setDuration(saved.duration ?? "all");
+        setSort(saved.sort ?? "recommended");
+      }
+    } catch {
+      // Ignore unreadable saved filters and start from defaults.
+    }
+    setRestored(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!restored) return;
+    const saved: SavedFilters = { query, topic, duration, sort };
+    sessionStorage.setItem(storageKey, JSON.stringify(saved));
+  }, [duration, query, restored, sort, storageKey, topic]);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
