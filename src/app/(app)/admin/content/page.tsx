@@ -287,7 +287,7 @@ export default function ContentPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Content Management</h1>
             <p className="text-gray-600 mt-1">
@@ -336,7 +336,7 @@ export default function ContentPage() {
           <button
             onClick={() => setActiveTab("categories")}
             className={cn(
-              "px-6 py-2 rounded-xl font-medium transition-all",
+              "px-4 py-2 sm:px-6 rounded-xl font-medium transition-all",
               activeTab === "categories"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
@@ -348,7 +348,7 @@ export default function ContentPage() {
           <button
             onClick={() => setActiveTab("lessons")}
             className={cn(
-              "px-6 py-2 rounded-xl font-medium transition-all",
+              "px-4 py-2 sm:px-6 rounded-xl font-medium transition-all",
               activeTab === "lessons"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
@@ -398,8 +398,8 @@ export default function ContentPage() {
         </section>}
 
         {activeTab === "categories" ? (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <table className="w-full text-left">
+          <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <table className="w-full min-w-[40rem] text-left">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Name</th>
@@ -449,8 +449,8 @@ export default function ContentPage() {
             </table>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <table className="w-full text-left">
+          <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <table className="w-full min-w-[56rem] text-left">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="px-6 py-3 text-sm font-semibold text-gray-600">Title</th>
