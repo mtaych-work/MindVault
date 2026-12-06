@@ -18,7 +18,7 @@ export default function HomePage() {
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-lg shadow-teal-900/15"><Brain className="h-5 w-5" /></span>
             <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Mind<span className="text-teal-700 dark:text-teal-300">Vault</span></span>
           </Link>
-          <div className="flex items-center gap-3 sm:gap-6">
+          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap sm:gap-6">
             <Link href="#features" className="hidden text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300 sm:block">Why MindVault</Link>
             <Link href="/login" className="text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300">Log in</Link>
             <Link href="/register" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">Get started</Link>

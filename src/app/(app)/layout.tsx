@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionAccess } from "@/lib/account-access";
+import { AppTipsProvider } from "@/components/AppTips";
 
 export default async function AppLayout({
   children,
@@ -13,5 +14,5 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  return <div className="min-h-screen">{children}</div>;
+  return <AppTipsProvider><div className="min-h-screen">{children}</div></AppTipsProvider>;
 }
