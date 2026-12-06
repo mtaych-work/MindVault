@@ -3,8 +3,7 @@ import { decrypt, encrypt } from "@/lib/encryption";
 import { PROVIDER_PRESETS, isProviderId, type LLMSettings, type ProviderId } from "@/lib/llm-providers";
 
 const MODEL_LIST_TIMEOUT_MS = 30_000;
-// Streaming replies keep the connection alive, so this limits silence between chunks rather than total generation time.
-const LLM_IDLE_TIMEOUT_MS = 300_000;
+const LLM_REQUEST_TIMEOUT_MS = 300_000;
 
 export interface LLMConfig {
   provider: ProviderId;
@@ -126,18 +125,7 @@ async function callModel(
     throw new Error(`LLM model "${model}" (${config.provider}) could not run: no NVIDIA API key is set. Add one on the LLM Configuration page or set NVIDIA_API_KEY.`);
   }
 
-  const controller = new AbortController();
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  const resetIdleTimer = () => {
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(
-      () => controller.abort(new Error(`no response data for ${LLM_IDLE_TIMEOUT_MS / 1000} seconds`)),
-      LLM_IDLE_TIMEOUT_MS,
-    );
-  };
-
   try {
-    resetIdleTimer();
     const res = await fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
@@ -152,41 +140,17 @@ async function callModel(
         ],
         temperature: 0.7,
         max_tokens: maxTokens,
-        stream: true,
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
     });
 
     if (!res.ok) {
       throw new Error(`provider returned ${res.status} ${res.statusText}`);
     }
-    if (!res.body) {
-      throw new Error("provider returned no response body");
-    }
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let content = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      resetIdleTimer();
-      buffer += decoder.decode(value, { stream: true });
-      let newline = buffer.indexOf("\n");
-      while (newline !== -1) {
-        const line = buffer.slice(0, newline).trim();
-        buffer = buffer.slice(newline + 1);
-        newline = buffer.indexOf("\n");
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        const delta = JSON.parse(payload).choices?.[0]?.delta?.content;
-        if (typeof delta === "string") content += delta;
-      }
-    }
-
-    if (!content.trim()) {
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content.trim()) {
       throw new Error("provider returned an empty response");
     }
     return content;
@@ -198,8 +162,6 @@ async function callModel(
       );
     }
     throw new Error(`LLM model "${model}" (${config.provider}) failed: ${detail}`);
-  } finally {
-    clearTimeout(idleTimer);
   }
 }
 
