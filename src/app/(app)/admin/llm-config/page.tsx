@@ -3,8 +3,9 @@
 import { useState, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Save, Plug, CheckCircle2, CircleAlert } from "lucide-react";
+import { ArrowLeft, Save, Plug, CheckCircle2, CircleAlert } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import MindVaultBrand from "@/components/MindVaultBrand";
 import type { LLMSettings, ProviderId, ProviderPreset } from "@/lib/llm-providers";
 
 type Message = { text: string; type: "success" | "error" };
@@ -150,16 +151,17 @@ export default function LLMConfigPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-              <span className="text-2xl">🧠</span>
-              <span className="font-bold text-xl text-gray-900">MindVault Admin</span>
+              <MindVaultBrand />
+              <span className="font-bold text-xl text-gray-900">Admin</span>
             </Link>
             <div className="flex items-center gap-4">
               <ThemeToggle />
               <button
                 onClick={() => router.push("/admin")}
-                className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-indigo-600"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-indigo-300/30 dark:hover:bg-indigo-300/10 dark:hover:text-indigo-200"
               >
-                ← Back to Admin
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Admin
               </button>
             </div>
           </div>

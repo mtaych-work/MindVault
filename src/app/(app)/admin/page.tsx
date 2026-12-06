@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { BookOpen, Bot, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Sparkles, Users } from "lucide-react";
+import MindVaultBrand from "@/components/MindVaultBrand";
 
 export default async function AdminPage() {
   const session = await getServerSession(authOptions);
@@ -47,8 +48,9 @@ export default async function AdminPage() {
       <nav className="bg-white border-b border-gray-200 dark:bg-[#172625] dark:border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
-            <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-lg text-white shadow-md">🧠</span><span className="font-extrabold text-xl tracking-tight text-gray-900 dark:text-white">Mind<span className="text-teal-700 dark:text-teal-300">Vault</span></span></Link>
-            <Link href="/dashboard" className="text-sm font-medium text-slate-600 hover:text-indigo-600 transition dark:text-slate-300">
+            <Link href="/dashboard" aria-label="MindVault home" className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><MindVaultBrand /></Link>
+            <Link href="/dashboard" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-indigo-300/30 dark:hover:bg-indigo-300/10 dark:hover:text-indigo-200">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back to dashboard
             </Link>
           </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Brain, Check, Clock3, Layers3, Sparkles, Target } from "lucide-react";
+import { ArrowRight, BookOpen, Brain, Check, Clock3, Layers3, LogIn, Sparkles, Target } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import MindVaultBrand from "@/components/MindVaultBrand";
 
 const features = [
   { icon: Clock3, title: "Made for real life", description: "Focused lessons take just a few minutes, so curiosity fits into any kind of day." },
@@ -15,13 +16,12 @@ export default function HomePage() {
       <nav className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/80">
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
           <Link href="/" className="flex items-center gap-3" aria-label="MindVault home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-lg shadow-teal-900/15"><Brain className="h-5 w-5" /></span>
-            <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Mind<span className="text-teal-700 dark:text-teal-300">Vault</span></span>
+            <MindVaultBrand />
           </Link>
           <div className="flex shrink-0 items-center gap-3 whitespace-nowrap sm:gap-6">
-            <Link href="#features" className="hidden text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300 sm:block">Why MindVault</Link>
-            <Link href="/login" className="text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300">Log in</Link>
-            <Link href="/register" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">Get started</Link>
+            <Link href="#features" className="hidden h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200 sm:inline-flex"><Sparkles className="h-4 w-4" aria-hidden="true" />Why MindVault</Link>
+            <Link href="/login" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><LogIn className="h-4 w-4" aria-hidden="true" />Log in</Link>
+            <Link href="/register" className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-3.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-teal-800 dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200"><ArrowRight className="h-4 w-4" aria-hidden="true" />Get started</Link>
             <ThemeToggle />
           </div>
         </div>

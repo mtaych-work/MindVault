@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import prisma from "@/lib/prisma";
 import ThemeToggle from "@/components/ThemeToggle";
+import MindVaultBrand from "@/components/MindVaultBrand";
 import { Activity, ArrowRight, BookOpen, Bookmark, Route, ShieldCheck, Sparkles, User } from "lucide-react";
 
 export default async function DashboardPage() {
@@ -35,8 +36,8 @@ export default async function DashboardPage() {
     <main className="min-h-screen bg-[#f5f7f2] dark:bg-[#101a1a]">
       <nav className="sticky top-0 z-20 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#172625]/90">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/dashboard" className="flex items-center gap-2" aria-label="MindVault home"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-lg text-white shadow-md">🧠</span><span className="font-extrabold text-xl tracking-tight text-gray-900">Mind<span className="text-teal-700 dark:text-teal-300">Vault</span></span></Link>
-          <div className="flex items-center gap-3 sm:gap-4"><ThemeToggle />{isAdmin && <Link href="/admin" className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-300"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Admin</Link>}<Link href="/profile" className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-gray-600 transition hover:bg-teal-50 hover:text-teal-800 dark:text-slate-300 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><User className="h-4 w-4" aria-hidden="true" />Profile</Link></div>
+          <Link href="/dashboard" className="flex items-center gap-2" aria-label="MindVault home"><MindVaultBrand /></Link>
+          <div className="flex items-center gap-3 sm:gap-4"><ThemeToggle />{isAdmin && <Link href="/admin" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-teal-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 dark:border-white/10 dark:bg-white/5 dark:text-teal-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Admin</Link>}<Link href="/profile" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><User className="h-4 w-4" aria-hidden="true" />Profile</Link></div>
         </div>
       </nav>
 

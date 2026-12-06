@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import MindVaultBrand from "@/components/MindVaultBrand";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -45,8 +46,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" aria-label="MindVault home" className="group inline-flex flex-col items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-4">
-            <span className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg shadow-indigo-200 transition group-hover:scale-105">🧠</span>
-            <span className="text-3xl font-bold tracking-tight text-gray-900">MindVault</span>
+            <span className="mb-4 transition group-hover:scale-105"><MindVaultBrand large /></span>
           </Link>
           <p className="text-gray-600 mt-2">Sign in to continue your learning journey</p>
         </div>

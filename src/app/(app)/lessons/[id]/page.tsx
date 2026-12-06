@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, XCircle, Sparkles, ArrowLeft, ArrowRight, Home, BookOpen, Bookmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ThemeToggle from "@/components/ThemeToggle";
+import MindVaultBrand from "@/components/MindVaultBrand";
 import SaveLessonButton from "@/components/SaveLessonButton";
 import QuickChallenge, { type QuickChallengeItem } from "@/components/QuickChallenge";
 import {
@@ -226,20 +227,17 @@ export default function LessonPage({ params, guestMode = false }: { params: { id
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">
-                M
-              </div>
-              <Link href={guestMode ? "/try" : "/dashboard"} aria-label="MindVault home" className="rounded font-bold text-xl text-slate-800 tracking-tight transition hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-white dark:hover:text-teal-300">MindVault</Link>
+              <Link href={guestMode ? "/try" : "/dashboard"} aria-label="MindVault home" className="rounded transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"><MindVaultBrand /></Link>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
               <ThemeToggle />
-              {guestMode && <Link href="/" className="text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-300 dark:hover:text-teal-300">Main page</Link>}
-              {!guestMode && <Link href="/saved" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300"><Bookmark className="h-4 w-4" /><span className="hidden sm:inline">Saved</span></Link>}
+              {guestMode && <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-teal-300/30 dark:hover:bg-teal-300/10 dark:hover:text-teal-200"><Home className="h-4 w-4" aria-hidden="true" />Main page</Link>}
+              {!guestMode && <Link href="/saved" className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-amber-300/30 dark:hover:bg-amber-300/10 dark:hover:text-amber-200"><Bookmark className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Saved</span></Link>}
               <button
                 onClick={() => router.push(guestMode ? "/try" : "/dashboard")}
-                className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white/70 px-3.5 text-sm font-semibold text-gray-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-indigo-300/30 dark:hover:bg-indigo-300/10 dark:hover:text-indigo-200"
               >
-                <ArrowLeft className="h-4 w-4" /> Back
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
               </button>
             </div>
           </div>
