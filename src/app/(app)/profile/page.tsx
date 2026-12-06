@@ -206,6 +206,17 @@ export default function ProfilePage() {
             </div>
           </form>
         </section>
+
+        <section className="mt-6 rounded-[2rem] border border-gray-100 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-800 sm:p-9">
+          <h2 className="text-base font-black tracking-tight text-gray-900 dark:text-white">About MindVault</h2>
+          <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-slate-300">A better way to stay curious in small, satisfying steps, so the ideas that matter stay with you.</p>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm text-gray-600 dark:text-slate-300">
+            <dt className="font-semibold text-gray-700 dark:text-slate-200">Version</dt>
+            <dd>1.0.0</dd>
+            <dt className="font-semibold text-gray-700 dark:text-slate-200">Copyright</dt>
+            <dd>© 2026 Tay Choon Heong, Malcom, Singapore</dd>
+          </dl>
+        </section>
       </div>
     </main>
   );
